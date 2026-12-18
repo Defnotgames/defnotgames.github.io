@@ -1037,9 +1037,11 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   let sx = 0, sy = 0;
   if (G.mode) {
-    const compact = w <= 820 || (h <= 520 && w > h);
-    if (!compact) sx = ((G.reviewing ? 330 : 290) + 24) / 2;
-    else if (!(h <= 520 && w > h)) {
+    const shortLandscape = h <= 520 && w > h;
+    const compact = w <= 820 || shortLandscape;
+    if (shortLandscape) sx = ((G.reviewing ? 270 : 220) + 16) / 2;
+    else if (!compact) sx = ((G.reviewing ? 330 : 290) + 24) / 2;
+    else {
       const panel = G.reviewing ? $('review') : $('side');
       sy = Math.min(h * 0.3, (panel.getBoundingClientRect().height || 140) + 10) / 2;
     }

@@ -194,6 +194,19 @@ input.codein { width: 100%; font-size: 24px; text-transform: uppercase; letter-s
   #graph { height: 64px; }
 }
 @media (min-width: 821px) { .pcards { display: contents; } }
+/* short landscape phones: keep the HUD in a narrow right-hand column so the board stays visible */
+@media (max-height: 520px) and (orientation: landscape) {
+  #side { left: auto; right: 8px; top: calc(54px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); width: 220px; }
+  .pcards { flex-direction: column; }
+  #moves { flex: 1; height: auto; display: block; overflow-y: auto; overflow-x: hidden; }
+  #moves .mr { display: grid; }
+  #side .pcard { padding: 5px 8px; }
+  #actions .btn { padding: 7px 4px; font-size: 12.5px; }
+  #review { left: auto; right: 8px; width: 270px; top: calc(54px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); max-height: none; }
+  #evalbar { height: 60vh; top: 55%; }
+  #toast { bottom: 12px; max-width: 50vw; }
+  .ibtn { width: 36px; height: 36px; }
+}
 </style>
 </head>
 <body>
