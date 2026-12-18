@@ -1,0 +1,10 @@
+{
+  "id": "air-hockey",
+  "name": "Glow Puck",
+  "tagline": "Neon 3D air hockey — beat four AIs or a friend, local or online.",
+  "players": "1–2",
+  "modes": ["vs AI (4 levels)", "Local 2-player", "Online 2-player"],
+  "controls": "Mouse/touch drags your mallet; WASD/arrows also work (P2 on keyboard)",
+  "bestUnit": "AI level beaten",
+  "bestHigherIsBetter": true
+}
