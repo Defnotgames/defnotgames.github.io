@@ -1,0 +1,10 @@
+{
+  "id": "mini-golf",
+  "name": "Putt Planet",
+  "tagline": "Nine island mini-golf holes: loops, windmills, jumps and a lighthouse.",
+  "players": "1–4",
+  "modes": ["Solo round (9 holes vs par)", "Local hot-seat (2–4 players)"],
+  "controls": "Drag back from the ball to aim & set power; drag elsewhere to orbit, scroll/pinch to zoom",
+  "bestUnit": "strokes",
+  "bestHigherIsBetter": false
+}
