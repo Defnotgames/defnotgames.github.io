@@ -1,0 +1,10 @@
+{
+  "id": "bowling-3d",
+  "name": "Strike Zone",
+  "tagline": "Cosmic 3D ten-pin bowling with real pin physics and hook spin",
+  "players": "1–4",
+  "modes": ["Solo", "Hot-seat 2–4", "Practice"],
+  "controls": "Swipe up to bowl (curve for hook) · or ←/→ move, A/D spin, hold Space",
+  "bestUnit": "pts",
+  "bestHigherIsBetter": true
+}
