@@ -150,3 +150,9 @@ body.touch #keysHint { display: none; }
 #actionBar:not(.hidden) ~ #keysHint { display: none; }
 @media (max-width: 900px) { #keysHint { display: none; } }
 #actionBar button.primary { background: linear-gradient(180deg, #e9c46a, #b98a2e); color: #1d1206; border-color: #f0d48a; }
+@media (max-height: 500px) {
+  .hudbtns { flex-direction: row; top: calc(max(8px, env(safe-area-inset-top)) + 68px); }
+  .hudbtns button { width: 40px; height: 40px; }
+  #powerTrack { height: min(160px, 34vh); }
+  #banners { top: calc(max(8px, env(safe-area-inset-top)) + 68px); width: min(420px, calc(100% - 260px)); }
+}
