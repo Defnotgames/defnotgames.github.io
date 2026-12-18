@@ -1,0 +1,10 @@
+{
+  "id": "tank-arena",
+  "name": "Tank Arena",
+  "tagline": "Ricochet-shell tank battles across three destructible 3D arenas",
+  "players": "1–2",
+  "modes": ["Campaign", "Local co-op", "Local versus (best of 5)"],
+  "controls": "WASD drive · mouse aim & click fire · Space/right-click shield · 2P on one keyboard · touch sticks",
+  "bestUnit": "pts",
+  "bestHigherIsBetter": true
+}

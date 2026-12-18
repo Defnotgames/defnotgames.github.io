@@ -1,0 +1,10 @@
+{
+  "id": "rooftop-rush",
+  "name": "Rooftop Rush",
+  "tagline": "Sprint the skyline: jump gaps, slide billboards, outrun the drone.",
+  "players": "1–2",
+  "modes": ["Endless run", "10 missions", "2-player split-screen race"],
+  "controls": "A/D or ←/→ lanes · W/↑/Space jump (double-jump) · S/↓ slide/fast-fall · swipe on touch",
+  "bestUnit": "m",
+  "bestHigherIsBetter": true
+}
