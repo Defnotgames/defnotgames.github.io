@@ -1,0 +1,10 @@
+{
+  "id": "chess-3d",
+  "name": "Grandmaster 3D",
+  "tagline": "Carved 3D chess vs a real engine with Brilliant-to-Blunder game review",
+  "players": "1–2",
+  "modes": ["vs AI (4 levels)", "Local 2-player", "Online 2-player", "Game Review (accuracy, Best/Blunder labels)"],
+  "controls": "Tap a piece, tap a square · drag to orbit · F flip · T top view · Esc pause",
+  "bestUnit": "AI level beaten",
+  "bestHigherIsBetter": true
+}

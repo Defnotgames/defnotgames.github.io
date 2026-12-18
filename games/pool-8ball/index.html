@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Corner Pocket — DefNotGames</title>
+<meta name="description" content="3D 8-ball pool in a late-night pub: vs AI, hot-seat, online rooms and a clear-the-table challenge.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "../../vendor/three/build/three.module.js",
+  "three/addons/": "../../vendor/three/addons/",
+  "cannon-es": "../../vendor/cannon-es.js"
+} }
+</script>
+<script src="../../vendor/peerjs.min.js" defer></script>
+</head>
+<body>
+<canvas id="c" aria-label="Pool table"></canvas>
+
+<div id="loading" class="overlay show"><div class="loader"><div class="ball8"></div><p>Racking the balls…</p></div></div>
+
+<!-- ======== HUD ======== -->
+<div id="hud" class="hidden">
+  <div class="topbar">
+    <div class="pl" id="pl0"><div class="pl-name"></div><div class="pl-group"></div><div class="pl-balls"></div></div>
+    <div class="turnbox"><div id="turnLabel"></div><div id="subLabel"></div></div>
+    <div class="pl right" id="pl1"><div class="pl-name"></div><div class="pl-group"></div><div class="pl-balls"></div></div>
+  </div>
+  <div id="banners"></div>
+  <div id="netPill" class="hidden"></div>
+
+  <div class="hudbtns">
+    <button id="btnView" title="Toggle top view (T)" aria-label="Toggle top view">⤢<span>View</span></button>
+    <button id="btnMute" title="Mute (M)" aria-label="Mute">🔊</button>
+    <button id="btnPause" title="Pause (Esc)" aria-label="Pause">❚❚</button>
+    <button id="btnFast" title="Fast-forward (hold F)" aria-label="Fast forward" style="visibility:hidden">⏩<span>Fast</span></button>
+  </div>
+
+  <div id="spinBox" class="panel" title="Cue ball spin — drag the dot (WASD)">
+    <div id="spinBall"><div id="spinDot"></div><div class="spin-cross"></div></div>
+    <div class="cap">SPIN</div>
+  </div>
+
+  <div id="powerBox" class="panel" title="Pull down to set power, release to shoot (hold Space)">
+    <div class="cap">POWER</div>
+    <div id="powerTrack"><div id="powerFill"></div><div id="powerHandle"><span>PULL</span></div></div>
+    <div id="powerPct">0%</div>
+  </div>
+
+  <div id="actionBar" class="hidden">
+    <span id="actionText"></span>
+    <button id="actionBtn" class="primary">Place ✓</button>
+  </div>
+  <div id="keysHint">Drag / ←→ aim · Shift fine · Hold Space power · WASD spin · T top view · Esc pause</div>
+</div>
+
+<!-- ======== MENU ======== -->
+<div id="menu" class="overlay">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="menu-card">
+    <div class="logo"><span class="logo-ball">8</span><div><h1>Corner Pocket</h1><p class="tag">Late-night 8-ball at the Corner Pocket pub.</p></div></div>
+
+    <div id="scrMain" class="screen">
+      <div class="modes">
+        <button class="mode" data-mode="ai"><b>vs Computer</b><span>Three skill levels</span></button>
+        <button class="mode" data-mode="local"><b>2 Players</b><span>Hot-seat, same device</span></button>
+        <button class="mode" data-mode="online"><b>Online</b><span>Play a friend by room code</span></button>
+        <button class="mode" data-mode="solo"><b>Clear the Table</b><span id="soloBest">Fewest shots wins</span></button>
+      </div>
+      <div class="opts">
+        <label>Cloth <select id="optCloth"><option value="#145a3a">Championship green</option><option value="#17457d">Tournament blue</option><option value="#6a1820">Burgundy</option></select></label>
+      </div>
+      <details class="controls"><summary>Controls &amp; rules</summary>
+        <ul>
+          <li><b>Aim:</b> drag anywhere on the table (or ← →, hold Shift for fine). In top view the cue points where you drag.</li>
+          <li><b>Shoot:</b> pull the power slider down and let go — or hold <kbd>Space</kbd> and release.</li>
+          <li><b>Spin:</b> drag the dot on the cue-ball widget (or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>): low = draw, high = follow, sides = english.</li>
+          <li><b>Ball in hand:</b> drag the cue ball, then press Place (or <kbd>Enter</kbd>).</li>
+          <li><b>View:</b> <kbd>T</kbd> toggles top-down; scroll / pinch zooms; vertical drag tilts. <kbd>F</kbd> fast-forwards.</li>
+          <li><b>8-ball:</b> pot your group (solids 1–7 or stripes 9–15), then the 8 in a called pocket. Fouls (scratch, no contact, wrong ball first, no rail) give your opponent ball in hand.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div id="scrAI" class="screen hidden">
+      <h2>Choose your opponent</h2>
+      <div class="modes three">
+        <button class="mode" data-level="easy"><b>Easy</b><span>Sid, the regular</span></button>
+        <button class="mode" data-level="medium"><b>Medium</b><span>Marge, league night</span></button>
+        <button class="mode" data-level="hard"><b>Hard</b><span>“The Professor”</span></button>
+      </div>
+      <button class="back">← Back</button>
+    </div>
+
+    <div id="scrOnline" class="screen hidden">
+      <h2>Online match</h2>
+      <div class="online-row">
+        <button id="btnHost" class="primary">Host a table</button>
+        <div class="join"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button id="btnJoin">Join</button></div>
+      </div>
+      <div id="netStatus" class="netstatus">Host to get a room code, or type a friend’s code to join. The host breaks.</div>
+      <button class="back" id="onlineBack">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======== PAUSE ======== -->
+<div id="pause" class="overlay hidden">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="menu-card small">
+    <h2>Paused</h2>
+    <div class="stack">
+      <button id="btnResume" class="primary">Resume</button>
+      <button id="btnRestart">Restart</button>
+      <button id="btnQuit">Quit to menu</button>
+    </div>
+    <p class="note" id="pauseNote"></p>
+  </div>
+</div>
+
+<!-- ======== RESULTS ======== -->
+<div id="results" class="overlay hidden">
+  <div class="menu-card small">
+    <h2 id="resTitle"></h2>
+    <p id="resText"></p>
+    <div id="resStats" class="stats"></div>
+    <div class="stack">
+      <button id="btnAgain" class="primary">Play again</button>
+      <button id="btnMenu">Main menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<div id="nowebgl" class="overlay hidden">
+  <div class="menu-card small"><h2>3D isn’t available</h2><p>Corner Pocket needs WebGL. Try a recent version of Chrome, Firefox, Safari or Edge, or enable hardware acceleration.</p><a class="arcade inline" href="../../">← Back to the Arcade</a></div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
