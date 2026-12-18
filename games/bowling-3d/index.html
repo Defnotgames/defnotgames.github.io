@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Strike Zone — DefNotGames</title>
+<meta name="description" content="3D ten-pin bowling with real pin physics, hook spin and hot-seat multiplayer.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎳</text></svg>">
+<script type="importmap">
+{ "imports": {
+  "three": "../../vendor/three/build/three.module.js",
+  "three/addons/": "../../vendor/three/addons/",
+  "cannon-es": "../../vendor/cannon-es.js"
+} }
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="confetti"></canvas>
+
+<div id="loading" class="overlay show"><div class="loader"><div class="spinpin">🎳</div><p>Polishing the lanes…</p></div></div>
+
+<div id="nogl" class="overlay"><div class="panel">
+  <h2>WebGL isn't available</h2>
+  <p>Strike Zone needs a browser with WebGL enabled. Try updating your browser or turning on hardware acceleration.</p>
+  <a class="btn" href="../../">← Back to the Arcade</a>
+</div></div>
+
+<!-- top-level persistent buttons -->
+<button id="muteBtn" class="iconbtn" title="Mute (M)" aria-label="Toggle sound">🔊</button>
+<button id="pauseBtn" class="iconbtn hidden" title="Pause (Esc)" aria-label="Pause">⏸</button>
+
+<!-- MENU -->
+<div id="menu" class="overlay">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="menu-wrap">
+    <h1 class="logo"><span class="l1">STRIKE</span><span class="l2">ZONE</span></h1>
+    <p class="tag">Cosmic ten-pin bowling · real pin physics</p>
+    <div class="modes">
+      <button class="mode" data-mode="solo"><b>Solo Game</b><small>10 frames · chase your best</small></button>
+      <button class="mode" data-mode="hotseat"><b>Hot-Seat</b><small>2–4 players · one device</small></button>
+      <button class="mode" data-mode="practice"><b>Practice</b><small>Spares, splits &amp; setups</small></button>
+    </div>
+    <div class="row"><span class="lbl">Your ball</span><div id="ballPick" class="balls"></div></div>
+    <div class="row"><span class="lbl">Aim guide</span>
+      <div class="seg" id="guideSeg"><button data-v="always">Always</button><button data-v="first3">First 3 frames</button><button data-v="off">Off</button></div>
+    </div>
+    <div class="row"><span class="lbl">Bumpers</span>
+      <div class="seg" id="bumperSeg"><button data-v="off">Off</button><button data-v="on">On</button></div>
+    </div>
+    <p class="best" id="bestLine"></p>
+    <details class="howto" open>
+      <summary>How to bowl</summary>
+      <div class="cols">
+        <div><h4>🖱️ / 👆 Swipe</h4>
+          <p>Drag sideways to step left/right. Then <b>swipe up</b> the lane: faster swipe = more speed, curve your swipe to add <b>hook</b>.</p></div>
+        <div><h4>⌨️ Keyboard</h4>
+          <p><kbd>←</kbd><kbd>→</kbd> position · <kbd>↑</kbd><kbd>↓</kbd> aim angle · <kbd>A</kbd><kbd>D</kbd> spin · hold <kbd>Space</kbd> for power, release to throw · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute</p></div>
+      </div>
+      <p class="tip">Tip: right-handed hook? Start right of centre, spin left and roll into the 1–3 pocket.</p>
+    </details>
+  </div>
+</div>
+
+<!-- HOT-SEAT SETUP -->
+<div id="hotseat" class="overlay">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="panel wide">
+    <h2>Hot-Seat</h2>
+    <p class="sub">Pass the device — players alternate frames.</p>
+    <div class="seg" id="countSeg"><button data-v="2">2 players</button><button data-v="3">3 players</button><button data-v="4">4 players</button></div>
+    <div id="playerRows"></div>
+    <div class="btns"><button class="btn ghost" data-back>Back</button><button class="btn" id="hotseatGo">Start game</button></div>
+  </div>
+</div>
+
+<!-- PRACTICE SETUP -->
+<div id="practice" class="overlay">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="panel wide">
+    <h2>Practice</h2>
+    <p class="sub">Pick a pin setup. It re-racks after every ball.</p>
+    <div id="setupGrid" class="setups"></div>
+    <div class="btns"><button class="btn ghost" data-back>Back</button><button class="btn" id="practiceGo">Start practice</button></div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="sheet"></div>
+  <div id="info"><span id="infoName"></span><span id="infoFrame"></span><span id="infoExtra"></span></div>
+  <div id="practiceBar" class="hidden"><span id="pSetup"></span><span id="pStats"></span><button id="pChange" class="chip">Change setup</button></div>
+  <div id="hint"></div>
+  <div id="gauges">
+    <div class="g"><span>Power</span><div class="bar"><i id="powerFill"></i></div></div>
+    <div class="g"><span>Spin</span><div class="bar spin"><i id="spinFill"></i><em></em></div></div>
+    <div class="g"><span>Aim</span><div class="bar spin"><i id="aimFill"></i><em></em></div></div>
+  </div>
+  <div id="touchMove" class="hidden">
+    <button id="tLeft" aria-label="Step left">◀</button>
+    <button id="tRight" aria-label="Step right">▶</button>
+  </div>
+</div>
+
+<div id="callout"><span></span><small></small></div>
+<div id="banner"><span></span><small></small></div>
+
+<!-- PAUSE -->
+<div id="pause" class="overlay">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="panel">
+    <h2>Paused</h2>
+    <div class="vbtns">
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn ghost" id="restartBtn">Restart</button>
+      <button class="btn ghost" id="menuBtn">Main menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results" class="overlay">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="panel wide">
+    <h2 id="resTitle">Game over</h2>
+    <p class="sub" id="resSub"></p>
+    <div id="resSheet"></div>
+    <div class="btns"><button class="btn ghost" id="resMenu">Main menu</button><button class="btn" id="resAgain">Play again</button></div>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>

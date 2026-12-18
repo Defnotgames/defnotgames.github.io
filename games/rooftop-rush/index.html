@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Rooftop Rush — DefNotGames</title>
+<meta name="description" content="A 3D three-lane endless runner across city rooftops. Jump gaps, slide under billboards, ride zip-lines and outrun the security drone.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏙️</text></svg>">
+<script type="importmap">
+{ "imports": {
+  "three": "../../vendor/three/build/three.module.js",
+  "three/addons/": "../../vendor/three/addons/",
+  "cannon-es": "../../vendor/cannon-es.js"
+} }
+</script>
+<style>
+  :root { --acc: #ff7a2f; --acc2: #ffd23d; --ink: #f6f3ee; --glass: rgba(14, 16, 28, 0.62); --line: rgba(255,255,255,0.14); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d16; color: var(--ink);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; outline: none; }
+  .hidden { display: none !important; }
+  .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); z-index: 10; }
+  .screen.dim { background: radial-gradient(ellipse at center, rgba(8,10,20,0.35), rgba(8,10,20,0.78)); }
+  .panel { background: var(--glass); border: 1px solid var(--line); border-radius: 20px; padding: 22px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 20px 60px rgba(0,0,0,0.45); max-width: 560px; width: 100%; max-height: 100%; overflow-y: auto; }
+  .topbar { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none; z-index: 30; }
+  .topbar > * { pointer-events: auto; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--glass); border: 1px solid var(--line); color: var(--ink); text-decoration: none; padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer; backdrop-filter: blur(8px); }
+  .chip:hover { background: rgba(40,44,70,0.8); }
+  button { font: inherit; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 14px 18px; margin: 8px 0; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,0.07); color: var(--ink); font-weight: 700; font-size: 17px; cursor: pointer; transition: transform .12s, background .12s; }
+  .btn:hover { background: rgba(255,255,255,0.14); transform: translateY(-1px); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: linear-gradient(135deg, #ff7a2f, #ff4d6d); border: none; box-shadow: 0 8px 24px rgba(255,90,60,0.35); }
+  .btn.primary:hover { background: linear-gradient(135deg, #ff8c45, #ff6380); }
+  .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .btn small { font-weight: 500; opacity: 0.7; font-size: 12px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  h1.logo { margin: 0 0 2px; font-size: clamp(38px, 8vw, 62px); line-height: 0.95; font-weight: 900; letter-spacing: -1px; font-style: italic;
+    background: linear-gradient(180deg, #fff 10%, #ffd23d 55%, #ff7a2f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 rgba(0,0,0,0.35)); text-transform: uppercase; }
+  .tag { margin: 0 0 14px; opacity: 0.8; font-size: 15px; }
+  .stats { display: flex; gap: 10px; margin: 10px 0 6px; }
+  .stat { flex: 1; background: rgba(255,255,255,0.06); border-radius: 12px; padding: 8px 10px; text-align: center; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { font-size: 12px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.06em; }
+  .controls { font-size: 13px; opacity: 0.85; margin-top: 10px; line-height: 1.6; }
+  kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2); font-family: inherit; font-size: 12px; text-align: center; }
+  h2 { margin: 0 0 12px; font-size: 26px; font-weight: 800; }
+  .mlist { display: grid; gap: 8px; }
+  .mission { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid var(--line); cursor: pointer; text-align: left; color: var(--ink); width: 100%; }
+  .mission:hover { background: rgba(255,255,255,0.12); }
+  .mission .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,0.1); font-weight: 800; flex: none; }
+  .mission.done .n { background: #2ecc71; color: #062; }
+  .mission .t { flex: 1; } .mission .t b { display: block; } .mission .t span { font-size: 12px; opacity: 0.7; }
+  .mission .r { font-weight: 700; color: var(--acc2); white-space: nowrap; }
+  .skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .skin { border-radius: 14px; padding: 12px; background: rgba(255,255,255,0.06); border: 2px solid transparent; cursor: pointer; color: var(--ink); text-align: left; }
+  .skin.sel { border-color: var(--acc2); background: rgba(255,210,61,0.12); }
+  .skin .sw { display: flex; gap: 4px; margin-bottom: 8px; } .skin .sw i { width: 18px; height: 18px; border-radius: 5px; display: block; border: 1px solid rgba(255,255,255,0.3); }
+  .skin b { display: block; } .skin span { font-size: 12px; opacity: 0.75; display: block; min-height: 30px; }
+  .skin .price { margin-top: 6px; font-weight: 800; color: var(--acc2); }
+  .skin .price.own { color: #7dff9a; }
+  @media (min-width: 900px) { #menu { justify-content: flex-start; } #menu .panel { margin-left: max(24px, calc(50vw - 600px)); max-width: 500px; } }
+  @media (max-width: 899px) and (orientation: portrait) { #menu { align-items: flex-end; } }
+  #shop { justify-content: flex-start; } #shop .panel { margin-left: max(0px, calc(50vw - 600px)); max-width: 460px; }
+  /* HUD */
+  .hud { position: fixed; top: 0; pointer-events: none; z-index: 5; padding: max(10px, env(safe-area-inset-top)) 14px 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .hud.p1 { right: 0; } .hud.p2 { right: 0; }
+  .hud .big { font-size: clamp(26px, 5vw, 40px); font-weight: 900; font-style: italic; text-shadow: 0 3px 0 rgba(0,0,0,0.4), 0 0 20px rgba(0,0,0,0.3); letter-spacing: -0.5px; }
+  .hud .big small { font-size: 0.5em; opacity: 0.8; margin-left: 2px; }
+  .hud .pill { background: var(--glass); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 16px; display: flex; gap: 6px; align-items: center; }
+  .coin-i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3b0, #ffc53a 45%, #b87900); display: inline-block; box-shadow: 0 0 6px rgba(255,197,58,0.6); }
+  .pows { display: flex; gap: 6px; }
+  .pow { width: 46px; background: var(--glass); border-radius: 10px; padding: 4px; text-align: center; font-size: 18px; border: 1px solid var(--line); }
+  .pow .bar { height: 4px; background: rgba(255,255,255,0.15); border-radius: 2px; margin-top: 3px; overflow: hidden; } .pow .bar i { display: block; height: 100%; background: var(--acc2); }
+  .mission-hud { background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; font-size: 13px; font-weight: 700; max-width: 240px; text-align: right; }
+  .mission-hud .bar { height: 5px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 4px; overflow: hidden; } .mission-hud .bar i { display: block; height: 100%; background: linear-gradient(90deg, #2ecc71, #7dff9a); }
+  .ptag { font-weight: 900; font-size: 14px; padding: 3px 10px; border-radius: 8px; }
+  .chase { color: #ff4d4d; font-weight: 900; font-size: 14px; text-shadow: 0 0 10px rgba(255,0,0,0.6); animation: blink 0.5s infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: 0.4; } }
+  #pauseBtn { position: fixed; z-index: 6; top: max(10px, env(safe-area-inset-top)); left: 12px; width: 44px; height: 44px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); color: var(--ink); font-size: 18px; font-weight: 900; cursor: pointer; }
+  .toasts { position: fixed; top: 22%; pointer-events: none; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; transform: translateX(-50%); }
+  .toast { font-weight: 900; font-style: italic; font-size: clamp(18px, 3.4vw, 28px); text-shadow: 0 3px 0 rgba(0,0,0,0.45); animation: pop 1.1s ease-out forwards; white-space: nowrap; }
+  @keyframes pop { 0% { transform: scale(0.4); opacity: 0; } 15% { transform: scale(1.15); opacity: 1; } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-30px); opacity: 0; } }
+  #countdown { position: fixed; inset: 0; display: grid; place-items: center; font-size: 22vmin; font-weight: 900; font-style: italic; pointer-events: none; z-index: 8; text-shadow: 0 8px 0 rgba(0,0,0,0.35); color: #fff; }
+  #countdown.go { color: var(--acc2); }
+  .divider { position: fixed; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px; background: #0b0d16; z-index: 4; box-shadow: 0 0 12px rgba(0,0,0,0.6); }
+  .res-title { font-size: 34px; font-weight: 900; font-style: italic; margin: 0 0 4px; }
+  .res-sub { opacity: 0.8; margin: 0 0 12px; }
+  .newbest { display: inline-block; background: linear-gradient(135deg, #ffd23d, #ff7a2f); color: #2a1200; font-weight: 900; padding: 4px 12px; border-radius: 999px; margin-bottom: 8px; animation: pulse 0.8s infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+  #touchHint { position: fixed; bottom: 12%; left: 50%; transform: translateX(-50%); z-index: 7; background: var(--glass); border: 1px solid var(--line); padding: 12px 18px; border-radius: 16px; text-align: center; font-weight: 700; pointer-events: none; transition: opacity .5s; }
+  #fatal { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; z-index: 100; background: #0b0d16; }
+  .note { font-size: 12px; opacity: 0.6; text-align: center; margin-top: 6px; }
+  @media (max-width: 520px) { .panel { padding: 16px; border-radius: 16px; } .btn { padding: 12px 14px; font-size: 16px; } .stat b { font-size: 17px; } }
+  @media (max-height: 560px) { h1.logo { font-size: 34px; } .controls { display: none; } .btn { padding: 9px 12px; margin: 5px 0; } }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+
+<div class="topbar" id="topbar">
+  <a class="chip" href="../../" id="arcadeLink">← Arcade</a>
+  <button class="chip" id="muteBtn" aria-label="Toggle sound">🔊</button>
+</div>
+
+<!-- MENU -->
+<div class="screen" id="menu">
+  <div class="panel">
+    <h1 class="logo">Rooftop<br>Rush</h1>
+    <p class="tag">Sprint across the skyline. Don't look down.</p>
+    <div class="stats">
+      <div class="stat"><b id="mBest">0 m</b><span>Best run</span></div>
+      <div class="stat"><b id="mCoins"><i class="coin-i"></i> 0</b><span>Coins</span></div>
+      <div class="stat"><b id="mMis">0/10</b><span>Missions</span></div>
+    </div>
+    <button class="btn primary" id="bEndless">▶ Endless Run</button>
+    <div class="row">
+      <button class="btn" id="bMissions">🎯 Missions</button>
+      <button class="btn" id="bShop">👟 Runners</button>
+    </div>
+    <button class="btn" id="bRace">👥 2-Player Race <small>same keyboard · split-screen</small></button>
+    <div class="controls" id="ctrlDesk">
+      <b>P1 / solo:</b> <kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> lanes · <kbd>W</kbd>/<kbd>↑</kbd>/<kbd>Space</kbd> jump (again in air = double jump) · <kbd>S</kbd>/<kbd>↓</kbd> slide · slide in the air = fast-fall · <kbd>Esc</kbd> pause<br>
+      <b>2P race:</b> P1 <kbd>A</kbd><kbd>D</kbd> <kbd>W</kbd> <kbd>S</kbd> — P2 <kbd>←</kbd><kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd>. Same city, first to crash loses.
+    </div>
+    <div class="controls hidden" id="ctrlTouch"><b>Swipe</b> ← → to change lanes · ↑ to jump (twice for a flip) · ↓ to slide or fast-fall.</div>
+  </div>
+</div>
+
+<!-- MISSIONS -->
+<div class="screen dim hidden" id="missions">
+  <div class="panel">
+    <h2>🎯 Missions</h2>
+    <div class="mlist" id="mlist"></div>
+    <button class="btn" id="bMisBack">← Back</button>
+  </div>
+</div>
+
+<!-- SHOP -->
+<div class="screen hidden" id="shop">
+  <div class="panel">
+    <h2>👟 Runners <span style="float:right;font-size:18px"><i class="coin-i"></i> <span id="shopCoins">0</span></span></h2>
+    <div class="skins" id="skinList"></div>
+    <button class="btn primary" id="bSkinAct">Equip</button>
+    <button class="btn" id="bShopBack">← Back</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div class="hud p1 hidden" id="hud1"></div>
+<div class="hud p2 hidden" id="hud2"></div>
+<div class="toasts" id="toasts1"></div>
+<div class="toasts" id="toasts2"></div>
+<button id="pauseBtn" class="hidden" aria-label="Pause">II</button>
+<div class="divider hidden" id="divider"></div>
+<div id="countdown" class="hidden"></div>
+<div id="touchHint" class="hidden">Swipe ← → lanes · ↑ jump · ↓ slide</div>
+
+<!-- PAUSE -->
+<div class="screen dim hidden" id="pause">
+  <div class="panel" style="max-width:380px">
+    <h2>Paused</h2>
+    <button class="btn primary" id="bResume">▶ Resume</button>
+    <button class="btn" id="bRestart">↻ Restart</button>
+    <button class="btn" id="bQuit">☰ Main menu</button>
+    <a class="btn" href="../../" style="text-decoration:none">← Arcade</a>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div class="screen dim hidden" id="results">
+  <div class="panel" style="max-width:440px;text-align:center">
+    <div id="resBadge"></div>
+    <p class="res-title" id="resTitle">Busted!</p>
+    <p class="res-sub" id="resSub"></p>
+    <div class="stats" id="resStats"></div>
+    <button class="btn primary" id="bAgain">↻ Run again</button>
+    <button class="btn" id="bMenu">☰ Main menu</button>
+  </div>
+</div>
+
+<div id="fatal" class="hidden"><div><h2>🏙️ Rooftop Rush needs WebGL</h2><p>Your browser or device couldn't start 3D graphics. Try a recent Chrome, Edge, Firefox or Safari, or enable hardware acceleration.</p><p><a class="chip" href="../../">← Back to the arcade</a></p></div></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

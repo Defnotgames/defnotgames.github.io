@@ -1,0 +1,10 @@
+{
+  "id": "void-squadron",
+  "name": "Void Squadron",
+  "tagline": "On-rails space shooter: barrel-roll, lock on, and topple three bosses",
+  "players": "1–2",
+  "modes": ["Campaign (3 stages)", "Endless score attack", "Local 2P co-op"],
+  "controls": "WASD/Arrows fly · Space fire (hold to lock-on) · Shift roll · E/Q boost/brake · B bomb · touch: drag",
+  "bestUnit": "pts",
+  "bestHigherIsBetter": true
+}

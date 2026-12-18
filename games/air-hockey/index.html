@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#07050d">
+<title>Glow Puck — DefNotGames</title>
+<meta name="description" content="Neon 3D air hockey: beat four AI levels, play a friend on one device, or online with a room code.">
+<script type="importmap">
+{ "imports": {
+  "three": "../../vendor/three/build/three.module.js",
+  "three/addons/": "../../vendor/three/addons/",
+  "cannon-es": "../../vendor/cannon-es.js"
+} }
+</script>
+<script src="../../vendor/peerjs.min.js"></script>
+<style>
+  :root {
+    --p0: #22d3ff; --p1: #ff2e88; --puck: #d8ff3c; --violet: #7a3cff;
+    --ink: #eef1ff; --dim: #9aa3c7; --panel: rgba(14, 12, 30, 0.82); --line: rgba(160, 170, 255, 0.18);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07050d; color: var(--ink); overscroll-behavior: none; }
+  body { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  canvas#c.playing { cursor: none; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  .hidden { display: none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .scorebar {
+    position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    display: flex; align-items: stretch; gap: 0; border-radius: 14px; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 30px rgba(0,0,0,.45);
+  }
+  .scorebar .side { display: flex; align-items: center; gap: 10px; padding: 6px 14px; min-width: 110px; }
+  .scorebar .side.right { flex-direction: row-reverse; }
+  .scorebar .nm { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .92; white-space: nowrap; }
+  .scorebar .sc { font: 900 30px/1 ui-monospace, Menlo, Consolas, monospace; min-width: 22px; text-align: center; }
+  .scorebar .mid { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 10px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); font-size: 10px; font-weight: 700; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
+  .scorebar .mid b { color: var(--puck); font-size: 11px; }
+  .scorebar .mp { color: var(--puck); text-shadow: 0 0 10px var(--puck); }
+  .hudbtns { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 8px; pointer-events: auto; }
+  .ib { width: 42px; height: 42px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: grid; place-items: center; }
+  .ib:hover { border-color: rgba(255,255,255,.4); }
+  .ib svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #netstat { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); font-size: 12px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); padding: 5px 10px; border-radius: 999px; }
+  #netstat::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; margin-right: 7px; box-shadow: 0 0 8px #3ddc84; }
+  #hint { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--dim); background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; transition: opacity .6s; white-space: nowrap; }
+
+  #banner { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; }
+  #banner .big { font-size: clamp(44px, 11vw, 110px); font-weight: 900; font-style: italic; letter-spacing: .02em; line-height: 1; text-shadow: 0 0 24px currentColor, 0 0 2px #fff; }
+  #banner .small { margin-top: 10px; font-size: clamp(13px, 2.6vw, 20px); font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.8); }
+  #banner.pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+  /* ---------- Screens ---------- */
+  .screen {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 70px 16px 24px;
+    background: radial-gradient(ellipse at 50% 30%, rgba(40, 20, 80, .55), rgba(5, 4, 12, .88) 70%);
+    overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  }
+  .screen.clear { background: rgba(5, 4, 12, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .card { width: min(560px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 26px 22px; box-shadow: 0 30px 80px rgba(0,0,0,.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .back { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); z-index: 5; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 14px; }
+  .back:hover { border-color: rgba(255,255,255,.4); }
+  .topright { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 5; display: flex; gap: 8px; }
+  .logo { text-align: center; margin: 4px 0 6px; font-style: italic; font-weight: 900; font-size: clamp(46px, 12vw, 76px); line-height: .95; letter-spacing: .01em; }
+  .logo .a { color: var(--puck); text-shadow: 0 0 18px rgba(216,255,60,.7); }
+  .logo .b { color: #fff; text-shadow: 0 0 18px rgba(34,211,255,.8), 0 0 40px rgba(255,46,136,.4); }
+  .tag { text-align: center; color: var(--dim); margin: 0 0 20px; font-size: 15px; }
+  h2 { margin: 0 0 14px; font-size: 20px; letter-spacing: .04em; }
+  .stack { display: grid; gap: 10px; }
+  .btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid var(--line); text-align: left; font-weight: 700; font-size: 16px; transition: transform .12s, border-color .12s, background .12s; }
+  .btn:hover, .btn:focus-visible { border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.09); outline: none; transform: translateY(-1px); }
+  .btn small { display: block; font-weight: 500; font-size: 12.5px; color: var(--dim); margin-top: 3px; }
+  .btn .k { font-size: 12px; color: var(--dim); font-weight: 700; letter-spacing: .1em; }
+  .btn.primary { background: linear-gradient(90deg, rgba(34,211,255,.22), rgba(122,60,255,.22)); border-color: rgba(34,211,255,.5); }
+  .btn.center { justify-content: center; text-align: center; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .lv { position: relative; }
+  .lv .dots { display: flex; gap: 4px; }
+  .lv .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.16); }
+  .lv .dots i.on { background: var(--p1); box-shadow: 0 0 8px var(--p1); }
+  .lv.beaten::after { content: '✓ BEATEN'; position: absolute; top: 8px; right: 12px; font-size: 10px; letter-spacing: .12em; color: var(--puck); font-weight: 800; }
+  .lv.beaten .dots { margin-top: 12px; }
+  .seg { display: flex; padding: 4px; gap: 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .seg button { flex: 1; white-space: nowrap; padding: 8px 10px; border-radius: 9px; font-weight: 700; font-size: 13px; color: var(--dim); }
+  .seg button.on { background: rgba(34,211,255,.18); color: #fff; box-shadow: inset 0 0 0 1px rgba(34,211,255,.5); }
+  .opts { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: 13px; color: var(--dim); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .controls { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 13.5px; color: var(--dim); line-height: 1.55; }
+  .controls b { color: var(--ink); }
+  kbd { display: inline-block; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: rgba(255,255,255,.06); font: 600 12px ui-monospace, Menlo, monospace; color: var(--ink); }
+  .codebox { text-align: center; padding: 18px; border-radius: 14px; background: rgba(0,0,0,.35); border: 1px dashed rgba(216,255,60,.5); margin: 10px 0; }
+  .codebox .code { font: 900 44px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .18em; color: var(--puck); text-shadow: 0 0 16px rgba(216,255,60,.6); }
+  .status { min-height: 22px; text-align: center; color: var(--dim); font-size: 14px; margin: 10px 0; }
+  .status.err { color: #ff8aa8; }
+  input.code { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: #fff; font: 800 26px ui-monospace, Menlo, monospace; letter-spacing: .25em; text-align: center; text-transform: uppercase; }
+  input.code:focus { outline: none; border-color: var(--p0); }
+  .result-title { text-align: center; font-size: clamp(38px, 9vw, 64px); font-weight: 900; font-style: italic; margin: 4px 0; }
+  .result-score { text-align: center; font: 900 40px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 18px; }
+  .stat { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .stat .l { font-size: 11px; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
+  .stat .v { font-size: 20px; font-weight: 800; margin-top: 2px; }
+  .newbest { text-align: center; color: var(--puck); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; font-size: 14px; text-shadow: 0 0 12px rgba(216,255,60,.6); margin-top: 6px; }
+  .note { font-size: 12.5px; color: var(--dim); text-align: center; margin-top: 10px; }
+  @media (max-height: 560px) { .screen { align-items: flex-start; } .logo { font-size: 44px; } }
+  @media (max-width: 420px) {
+    .scorebar .side { min-width: 0; padding: 5px 10px; gap: 7px; }
+    .scorebar .nm { font-size: 10px; letter-spacing: .06em; }
+    .scorebar .sc { font-size: 24px; }
+    .scorebar .mid { padding: 0 6px; font-size: 9px; }
+    .ib { width: 38px; height: 38px; }
+    .hudbtns { gap: 6px; }
+  }
+  @media (min-width: 760px) { .scorebar { left: max(14px, env(safe-area-inset-left)); transform: none; } }
+  @media (max-width: 600px) { .scorebar { top: calc(max(10px, env(safe-area-inset-top)) + 50px); } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Glow Puck game"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="scorebar" id="scorebar">
+    <div class="side left"><span class="nm" id="nL">YOU</span><span class="sc" id="sL">0</span></div>
+    <div class="mid"><span>First to</span><b>7</b></div>
+    <div class="side right"><span class="nm" id="nR">CPU</span><span class="sc" id="sR">0</span></div>
+  </div>
+  <div class="hudbtns">
+    <button class="ib" id="hCam" title="Switch camera (C)" aria-label="Switch camera"><svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button class="ib" id="hMute" title="Sound (M)" aria-label="Toggle sound"></button>
+    <button class="ib" id="hPause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div id="netstat" class="hidden">Online</div>
+  <div id="hint" class="hidden"></div>
+</div>
+<div id="banner"></div>
+
+<!-- Main menu -->
+<div id="menu" class="screen">
+  <a class="back" href="../../">← Arcade</a>
+  <div class="topright"><button class="ib mutebtn" aria-label="Toggle sound" title="Sound"></button></div>
+  <div class="card">
+    <div id="pMain">
+      <div class="logo"><span class="a">GLOW</span> <span class="b">PUCK</span></div>
+      <p class="tag">Neon air hockey. First to 7.</p>
+      <div class="stack">
+        <button class="btn primary" data-go="pAI"><span>Play vs AI<small>Four opponents, from Rookie to Glow Master</small></span><span class="k">1P</span></button>
+        <button class="btn" id="bLocal"><span>Local 2 Players<small id="localSub">Same device — mouse vs keyboard</small></span><span class="k">2P</span></button>
+        <button class="btn" data-go="pOnline"><span>Online<small>Play a friend with a room code</small></span><span class="k">NET</span></button>
+      </div>
+      <div class="opts"><span>Camera</span><div class="seg" id="camSeg"><button data-cam="angled">Angled</button><button data-cam="top">Top-down</button></div></div>
+      <div class="controls" id="controlsText"></div>
+    </div>
+
+    <div id="pAI" class="hidden">
+      <h2>Choose your opponent</h2>
+      <div class="stack" id="levels"></div>
+      <div class="row" style="margin-top:12px"><button class="btn center" data-go="pMain">Back</button></div>
+    </div>
+
+    <div id="pOnline" class="hidden">
+      <h2>Online match</h2>
+      <div id="onChoose" class="stack">
+        <button class="btn primary" id="bHost"><span>Host a game<small>Get a code to share with a friend</small></span><span class="k">HOST</span></button>
+        <div class="stack" style="gap:8px">
+          <input class="code" id="codeIn" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+          <button class="btn center" id="bJoin">Join game</button>
+        </div>
+      </div>
+      <div id="onWait" class="hidden">
+        <p class="note" style="margin-top:0">Share this code with your friend:</p>
+        <div class="codebox"><div class="code" id="codeOut">-----</div></div>
+      </div>
+      <div class="status" id="onStatus"></div>
+      <div class="row"><button class="btn center" id="bOnBack">Back</button></div>
+      <p class="note">Online play uses a free public matchmaking server. The host runs the physics; you play from your own end of the table.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen clear hidden">
+  <a class="back" href="../../">← Arcade</a>
+  <div class="card" style="width:min(400px,100%)">
+    <h2 style="text-align:center">Paused</h2>
+    <p class="note" id="pauseNote" style="margin:-6px 0 12px"></p>
+    <div class="stack">
+      <button class="btn primary center" id="bResume">Resume</button>
+      <button class="btn center" id="bRestart">Restart match</button>
+      <button class="btn center" id="bPCam">Camera: Angled</button>
+      <button class="btn center" id="bPMute">Sound: On</button>
+      <button class="btn center" id="bQuit">Quit to menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Results -->
+<div id="results" class="screen clear hidden">
+  <div class="card" style="width:min(460px,100%)">
+    <div class="result-title" id="rTitle">YOU WIN</div>
+    <div class="result-score" id="rScore">7 – 3</div>
+    <div class="newbest hidden" id="rBest"></div>
+    <div class="stats">
+      <div class="stat"><div class="l" id="rL0">Your top shot</div><div class="v" id="rV0">0 km/h</div></div>
+      <div class="stat"><div class="l" id="rL1">CPU top shot</div><div class="v" id="rV1">0 km/h</div></div>
+      <div class="stat"><div class="l" id="rL2">Your hits</div><div class="v" id="rV2">0</div></div>
+      <div class="stat"><div class="l" id="rL3">Match time</div><div class="v" id="rV3">0:00</div></div>
+    </div>
+    <div class="stack">
+      <button class="btn primary center" id="bRematch">Rematch</button>
+      <button class="btn center" id="bNext" style="display:none">Next opponent</button>
+      <button class="btn center" id="bMenu">Main menu</button>
+    </div>
+    <p class="note" id="rNote"></p>
+  </div>
+</div>
+
+<div id="nogl" class="screen hidden">
+  <a class="back" href="../../">← Arcade</a>
+  <div class="card" style="text-align:center">
+    <h2>3D graphics unavailable</h2>
+    <p class="tag" style="margin:0">Glow Puck needs WebGL, which this browser or device has turned off. Try another browser, or enable hardware acceleration.</p>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "id": "pool-8ball",
+  "name": "Corner Pocket",
+  "tagline": "3D 8-ball in a late-night pub — spin, banks and called pockets.",
+  "players": "1–2",
+  "modes": ["vs AI (3 levels)", "Local 2-player hot-seat", "Online 2-player (room code)", "Clear the Table challenge"],
+  "controls": "Drag or ←/→ to aim, pull the power slider (or hold Space) to shoot, WASD/widget for spin, T top view",
+  "bestUnit": "shots",
+  "bestHigherIsBetter": false
+}

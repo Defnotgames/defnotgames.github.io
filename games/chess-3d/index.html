@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Grandmaster 3D — DefNotGames</title>
+<meta name="description" content="3D chess with a real engine, online play and chess.com-style game review.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
+<script type="importmap">
+{ "imports": {
+  "three": "../../vendor/three/build/three.module.js",
+  "three/addons/": "../../vendor/three/addons/",
+  "cannon-es": "../../vendor/cannon-es.js"
+} }
+</script>
+<script src="../../vendor/peerjs.min.js"></script>
+<style>
+:root {
+  --bg: #120d0a; --panel: rgba(24, 18, 14, 0.86); --panel-solid: #1c1511; --line: rgba(255, 230, 200, 0.12);
+  --text: #f3e9dc; --muted: #b5a493; --accent: #e3b866; --accent2: #81b64c; --danger: #e0533d;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+button { font-family: inherit; color: inherit; cursor: pointer; }
+.hidden { display: none !important; }
+
+/* ---------- generic overlay ---------- */
+.overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 30;
+  background: radial-gradient(ellipse at center, rgba(10,7,5,0.35), rgba(10,7,5,0.78)); padding: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 26px 22px; width: min(440px, 100%);
+  box-shadow: 0 30px 80px rgba(0,0,0,0.55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  max-height: calc(100% - 8px); overflow: auto; }
+.card h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: 0.2px; }
+.card p.sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 13px 16px; margin: 8px 0;
+  border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.05); font-size: 15.5px; font-weight: 600;
+  transition: transform .12s, background .15s, border-color .15s; }
+.btn:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,230,200,0.25); }
+.btn:active { transform: scale(0.98); }
+.btn.primary { background: linear-gradient(180deg, #e8c178, #c99a45); color: #231708; border-color: #f1d397; }
+.btn.primary:hover { background: linear-gradient(180deg, #f0cd88, #d3a54f); }
+.btn.green { background: linear-gradient(180deg, #8fc45a, #6c9f3a); color: #0f1a06; border-color: #a7d97a; }
+.btn .ico { font-size: 18px; width: 22px; text-align: center; }
+.row { display: flex; gap: 8px; }
+.row .btn { margin: 4px 0; }
+.arcade { position: fixed; top: calc(10px + var(--safe-t)); left: 12px; z-index: 40; color: var(--text); text-decoration: none; font-size: 14px;
+  font-weight: 600; background: rgba(20,14,10,0.7); border: 1px solid var(--line); padding: 7px 12px; border-radius: 999px; }
+.arcade:hover { background: rgba(40,28,20,0.9); }
+.seg { display: flex; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin: 6px 0 14px; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 9px 4px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: rgba(227,184,102,0.92); color: #20150a; }
+label.lbl { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-top: 6px; }
+.toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; font-size: 14.5px; border-top: 1px solid var(--line); }
+.toggle input { width: 42px; height: 24px; appearance: none; -webkit-appearance: none; background: #3a2e25; border-radius: 99px; position: relative; cursor: pointer; transition: background .2s; }
+.toggle input::after { content: ''; position: absolute; width: 18px; height: 18px; top: 3px; left: 3px; border-radius: 50%; background: #fff; transition: left .2s; }
+.toggle input:checked { background: var(--accent2); }
+.toggle input:checked::after { left: 21px; }
+
+/* ---------- title ---------- */
+#menu .card { width: min(460px, 100%); }
+.logo { text-align: center; margin: 2px 0 14px; }
+.logo .k { font-size: 46px; line-height: 1; filter: drop-shadow(0 4px 12px rgba(227,184,102,0.35)); }
+.logo h1 { margin: 6px 0 2px; font-size: 32px; letter-spacing: 0.5px; background: linear-gradient(180deg, #fff4dc, #e3b866); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo .tag { color: var(--muted); font-size: 13.5px; }
+.controls-help { margin-top: 12px; font-size: 12.5px; color: var(--muted); line-height: 1.55; border-top: 1px solid var(--line); padding-top: 10px; }
+.controls-help b { color: var(--text); font-weight: 600; }
+.best-line { text-align: center; font-size: 13px; color: var(--accent); margin-top: 6px; min-height: 16px; }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+#hud > * { pointer-events: auto; }
+#topbar { position: absolute; top: calc(10px + var(--safe-t)); right: 12px; display: flex; gap: 6px; }
+.ibtn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: rgba(20,14,10,0.72); font-size: 17px;
+  display: flex; align-items: center; justify-content: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ibtn:hover { background: rgba(50,36,26,0.9); }
+.ibtn.on { border-color: rgba(129,182,76,0.8); color: #b8e38c; }
+#opening { position: absolute; top: calc(14px + var(--safe-t)); left: 50%; transform: translateX(-50%); font-size: 13px; color: var(--muted);
+  background: rgba(20,14,10,0.6); padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line); white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#evalbar { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 16px; height: min(56vh, 460px); border-radius: 8px; overflow: hidden;
+  background: #2a2420; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 6px 20px rgba(0,0,0,0.4); pointer-events: none; }
+#evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: linear-gradient(180deg, #fbf4e6, #e7dccb); transition: height .5s cubic-bezier(.3,.8,.3,1); }
+#evalbar.flip .fill { top: 0; bottom: auto; }
+#evalbar .val { position: absolute; left: 50%; transform: translateX(-50%) rotate(0deg); font-size: 9.5px; font-weight: 800; color: #222; bottom: 4px; writing-mode: vertical-rl; }
+#evalbar .val.top { bottom: auto; top: 4px; color: #eee; }
+
+#side { position: absolute; right: 12px; top: calc(60px + var(--safe-t)); bottom: calc(12px + var(--safe-b)); width: 290px; display: flex; flex-direction: column; gap: 8px; }
+.pcard { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: border-color .2s, box-shadow .2s; }
+.pcard.turn { border-color: rgba(227,184,102,0.7); box-shadow: 0 0 0 1px rgba(227,184,102,0.25), 0 0 24px rgba(227,184,102,0.12); }
+.pcard .dot { width: 22px; height: 22px; border-radius: 6px; flex: none; border: 1px solid rgba(255,255,255,0.3); }
+.pcard .dot.w { background: linear-gradient(135deg, #fff8ea, #d9cbb2); }
+.pcard .dot.b { background: linear-gradient(135deg, #4a3a30, #120c09); }
+.pcard .who { flex: 1; min-width: 0; }
+.pcard .name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .caps { font-size: 14px; color: var(--muted); min-height: 17px; letter-spacing: -2px; white-space: nowrap; overflow: hidden; }
+.pcard .caps i { font-style: normal; letter-spacing: 0; font-size: 12px; margin-left: 6px; color: var(--accent2); }
+.pcard .clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 20px; padding: 4px 10px; border-radius: 8px; background: rgba(0,0,0,0.35); }
+.pcard .clock.low { color: #ff8b78; }
+.pcard .clock.run { background: rgba(227,184,102,0.92); color: #1e1408; }
+.pcard .think { font-size: 11px; color: var(--accent); }
+#moves { flex: 1; min-height: 60px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px; font-size: 14px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#moves .mr { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; border-radius: 6px; }
+#moves .mr:nth-child(odd) { background: rgba(255,255,255,0.03); }
+#moves .n { color: var(--muted); font-size: 12px; padding-left: 4px; }
+#moves .mv { padding: 4px 6px; border-radius: 6px; display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+#moves .mv:hover { background: rgba(255,255,255,0.07); }
+#moves .mv.cur { background: rgba(227,184,102,0.25); }
+#moves .empty { color: var(--muted); padding: 10px; font-size: 13px; text-align: center; }
+.bdg { display: inline-flex; width: 17px; height: 17px; border-radius: 50%; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 900; color: #fff; flex: none; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.5); }
+#actions { display: flex; gap: 6px; }
+#actions .btn { margin: 0; padding: 10px 6px; font-size: 13.5px; }
+#toast { position: absolute; left: 50%; bottom: calc(24px + var(--safe-b)); transform: translate(-50%, 20px); max-width: min(560px, 60vw); background: var(--panel-solid); border: 1px solid var(--line);
+  border-radius: 14px; padding: 10px 16px; font-size: 14px; display: flex; gap: 10px; align-items: center; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast .bdg { width: 26px; height: 26px; font-size: 13px; }
+#toast b { font-weight: 700; }
+
+/* ---------- promotion ---------- */
+#promo .card { width: auto; }
+#promo .choices { display: flex; gap: 10px; }
+#promo .choices button { width: 76px; height: 86px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 40px; line-height: 1; }
+#promo .choices button span { font-size: 11.5px; margin-top: 6px; color: var(--muted); }
+#promo .choices button:hover { background: rgba(227,184,102,0.25); }
+
+/* ---------- results ---------- */
+#results .big { font-size: 30px; font-weight: 800; margin: 2px 0 4px; text-align: center; }
+#results .reason { text-align: center; color: var(--muted); margin-bottom: 14px; }
+#results .newbest { text-align: center; color: var(--accent2); font-weight: 700; margin-bottom: 10px; }
+
+/* ---------- review ---------- */
+#review { position: fixed; right: 12px; top: calc(60px + var(--safe-t)); bottom: calc(12px + var(--safe-b)); width: 330px; z-index: 20; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; }
+#review .box { flex: none; }
+#review #rvList { flex: 1 0 auto; }
+@media (max-height: 700px) { table.counts td { padding: 1px 4px; } #review .acc b { font-size: 20px; } }
+#review .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#review h3 { margin: 0 0 8px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+#review h3 button { border: 0; background: rgba(255,255,255,0.08); border-radius: 8px; padding: 5px 10px; font-size: 13px; }
+.acc { display: flex; gap: 8px; }
+.acc div { flex: 1; text-align: center; border-radius: 10px; padding: 8px 4px; }
+.acc .w { background: #efe6d6; color: #1d1610; }
+.acc .b { background: #2b231d; color: #f2e8d9; border: 1px solid var(--line); }
+.acc b { display: block; font-size: 24px; }
+.acc span { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: .75; }
+table.counts { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+table.counts td { padding: 3px 4px; }
+table.counts td:first-child, table.counts td:last-child { text-align: center; font-weight: 700; width: 38px; }
+table.counts td.l { display: flex; align-items: center; gap: 8px; }
+#graph { width: 100%; height: 92px; display: block; border-radius: 8px; cursor: pointer; background: #2b231d; }
+#rvInfo { min-height: 62px; font-size: 13.5px; line-height: 1.45; display: flex; gap: 10px; align-items: flex-start; }
+#rvInfo .bdg { width: 28px; height: 28px; font-size: 13px; margin-top: 2px; }
+#rvInfo .t { flex: 1; }
+#rvInfo .t b { font-size: 15px; }
+#rvNav { display: flex; gap: 6px; }
+#rvNav .btn { margin: 0; padding: 10px 0; font-size: 16px; }
+#rvList { flex: 1; overflow: auto; min-height: 40px; }
+#rvProgress { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 10px 0 4px; }
+#rvProgress div { height: 100%; width: 0%; background: linear-gradient(90deg, #81b64c, #e3b866); transition: width .2s; }
+
+/* ---------- lobby ---------- */
+.code { font-size: 40px; letter-spacing: 8px; text-align: center; font-weight: 800; margin: 8px 0; color: var(--accent); font-variant-numeric: tabular-nums; }
+.status { text-align: center; color: var(--muted); font-size: 13.5px; min-height: 20px; margin: 6px 0; }
+input.codein { width: 100%; font-size: 24px; text-transform: uppercase; letter-spacing: 6px; text-align: center; padding: 10px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(0,0,0,0.35); color: var(--text); font-family: inherit; -webkit-user-select: text; user-select: text; }
+#nogl { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 100; background: var(--bg); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 820px), (max-height: 520px) and (orientation: landscape) {
+  #side { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(8px + var(--safe-b)); gap: 6px; }
+  #side .pcard { padding: 6px 10px; }
+  .pcard .clock { font-size: 16px; padding: 2px 8px; }
+  .pcards { display: flex; gap: 6px; }
+  .pcards .pcard { flex: 1; min-width: 0; }
+  #moves { flex: none; height: 38px; display: flex; overflow-x: auto; overflow-y: hidden; padding: 4px; align-items: center; }
+  #moves .mr { display: flex; flex: none; background: none !important; }
+  #moves .n { padding: 0 2px 0 6px; }
+  #moves .empty { padding: 2px 8px; }
+  #evalbar { left: 6px; height: 34vh; top: 38%; width: 12px; }
+  #toast { bottom: calc(150px + var(--safe-b)); max-width: 92vw; font-size: 13px; }
+  #opening { top: calc(58px + var(--safe-t)); max-width: 80vw; }
+  #review { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(8px + var(--safe-b)); max-height: 52vh; overflow: auto; }
+  #review #rvList { display: none; }
+  #review { max-height: 46vh; gap: 6px; }
+  #review .box { padding: 9px 10px; }
+  #review .acc b { font-size: 18px; }
+  #review table.counts { display: none; }
+  #review.showcounts table.counts { display: table; }
+  #review .acc { cursor: pointer; }
+  #review .acc::after { content: '▾'; align-self: center; flex: none; color: var(--muted); }
+  #rvInfo { min-height: 40px; font-size: 12.5px; }
+  #rvInfoBox { order: 1; } #rvGraphBox { order: 2; }
+  #graph { height: 64px; }
+}
+@media (min-width: 821px) { .pcards { display: contents; } }
+/* short landscape phones: keep the HUD in a narrow right-hand column so the board stays visible */
+@media (max-height: 520px) and (orientation: landscape) {
+  #side { left: auto; right: 8px; top: calc(54px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); width: 220px; }
+  .pcards { flex-direction: column; }
+  #moves { flex: 1; height: auto; display: block; overflow-y: auto; overflow-x: hidden; }
+  #moves .mr { display: grid; }
+  #side .pcard { padding: 5px 8px; }
+  #actions .btn { padding: 7px 4px; font-size: 12.5px; }
+  #review { left: auto; right: 8px; width: 270px; top: calc(54px + var(--safe-t)); bottom: calc(8px + var(--safe-b)); max-height: none; }
+  #evalbar { height: 60vh; top: 55%; }
+  #toast { bottom: 12px; max-width: 50vw; }
+  .ibtn { width: 36px; height: 36px; }
+}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D chess board"></canvas>
+
+<a class="arcade" id="arcadeLink" href="../../">← Arcade</a>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="opening" class="hidden"></div>
+  <div id="evalbar" class="hidden"><div class="fill"></div><div class="val">0.0</div></div>
+  <div id="topbar">
+    <button class="ibtn" id="bFlip" title="Flip board (F)">⇅</button>
+    <button class="ibtn" id="bTop" title="Top-down view (T)">⊡</button>
+    <button class="ibtn" id="bFeedback" title="Move feedback">★</button>
+    <button class="ibtn" id="bSound" title="Sound">🔊</button>
+    <button class="ibtn" id="bPause" title="Pause (Esc)">❚❚</button>
+  </div>
+  <div id="side">
+    <div class="pcards">
+      <div class="pcard" id="pTop"><div class="dot b"></div><div class="who"><div class="name">Black</div><div class="caps"></div></div><div class="clock hidden">10:00</div></div>
+      <div class="pcard" id="pBot"><div class="dot w"></div><div class="who"><div class="name">White</div><div class="caps"></div></div><div class="clock hidden">10:00</div></div>
+    </div>
+    <div id="moves"></div>
+    <div id="actions">
+      <button class="btn" id="bUndo">↶ Undo</button>
+      <button class="btn" id="bHint">💡 Hint</button>
+      <button class="btn" id="bResign">⚑ Resign</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<!-- Title -->
+<div class="overlay" id="menu">
+  <div class="card">
+    <div class="logo"><div class="k">♞</div><h1>Grandmaster 3D</h1><div class="tag">Hand-carved Staunton chess with a real engine and game review</div></div>
+    <button class="btn primary" data-go="setupAi"><span class="ico">♟</span>Play vs Computer</button>
+    <button class="btn" data-go="setupLocal"><span class="ico">👥</span>Local 2 Player</button>
+    <button class="btn" data-go="setupOnline"><span class="ico">🌐</span>Play Online</button>
+    <div class="best-line" id="bestLine"></div>
+    <div class="toggle"><span>Live move feedback (Best / Blunder…)</span><input type="checkbox" id="optFeedback" checked></div>
+    <div class="toggle"><span>Sound</span><input type="checkbox" id="optSound" checked></div>
+    <div class="controls-help">
+      <b>Tap / click</b> a piece to see its moves, then tap a highlighted square. <b>Drag</b> to orbit the camera, <b>scroll / pinch</b> to zoom.
+      <b>F</b> flips the board, <b>T</b> toggles top-down view, <b>Esc</b> pauses. After every game open <b>Game Review</b> for accuracy, an evaluation graph and Brilliant / Best / Blunder labels.
+    </div>
+  </div>
+</div>
+
+<!-- vs computer setup -->
+<div class="overlay hidden" id="setupAi">
+  <div class="card">
+    <h2>Play vs Computer</h2>
+    <p class="sub">Choose your side and how strong the engine plays.</p>
+    <label class="lbl">You play</label>
+    <div class="seg" id="segColor"><button data-v="w" class="on">♔ White</button><button data-v="r">Random</button><button data-v="b">♚ Black</button></div>
+    <label class="lbl">Engine level</label>
+    <div class="seg" id="segLevel"><button data-v="1">Beginner</button><button data-v="2" class="on">Casual</button><button data-v="3">Club</button><button data-v="4">Master</button></div>
+    <label class="lbl">Clock</label>
+    <div class="seg" id="segClockAi"><button data-v="0" class="on">None</button><button data-v="5">5 min</button><button data-v="10">10 min</button></div>
+    <button class="btn primary" id="startAi">Start game</button>
+    <button class="btn" data-go="menu">Back</button>
+  </div>
+</div>
+
+<!-- local setup -->
+<div class="overlay hidden" id="setupLocal">
+  <div class="card">
+    <h2>Local 2 Player</h2>
+    <p class="sub">Pass-and-play on one device. White moves first.</p>
+    <label class="lbl">Clock</label>
+    <div class="seg" id="segClockLocal"><button data-v="0" class="on">None</button><button data-v="5">5 min</button><button data-v="10">10 min</button></div>
+    <div class="toggle"><span>Turn the board for each player</span><input type="checkbox" id="optAutoFlip" checked></div>
+    <button class="btn primary" id="startLocal">Start game</button>
+    <button class="btn" data-go="menu">Back</button>
+  </div>
+</div>
+
+<!-- online -->
+<div class="overlay hidden" id="setupOnline">
+  <div class="card">
+    <h2>Play Online</h2>
+    <p class="sub">Host a room and share the code, or join a friend's room.</p>
+    <div id="onlineChoose">
+      <label class="lbl">If you host, you play</label>
+      <div class="seg" id="segHostColor"><button data-v="w" class="on">White</button><button data-v="r">Random</button><button data-v="b">Black</button></div>
+      <label class="lbl">Clock</label>
+      <div class="seg" id="segClockOnline"><button data-v="0">None</button><button data-v="5">5 min</button><button data-v="10" class="on">10 min</button></div>
+      <button class="btn primary" id="bHost">Host a game</button>
+      <label class="lbl" style="margin-top:14px">Join with a code</label>
+      <div class="row"><input class="codein" id="codeIn" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false"><button class="btn green" id="bJoin" style="width:110px">Join</button></div>
+    </div>
+    <div id="onlineWait" class="hidden">
+      <div class="code" id="hostCode">-----</div>
+    </div>
+    <div class="status" id="netStatus"></div>
+    <button class="btn" id="bOnlineBack">Back</button>
+  </div>
+</div>
+
+<!-- pause -->
+<div class="overlay hidden" id="pause">
+  <div class="card">
+    <h2>Paused</h2>
+    <p class="sub" id="pauseSub">Take a breath. The clocks are stopped.</p>
+    <button class="btn primary" id="bResume">Resume</button>
+    <button class="btn" id="bRestart">Restart game</button>
+    <button class="btn" id="bPauseResign">⚑ Resign</button>
+    <button class="btn" id="bToMenu">Main menu</button>
+  </div>
+</div>
+
+<!-- promotion -->
+<div class="overlay hidden" id="promo">
+  <div class="card">
+    <h2 style="text-align:center">Promote to</h2>
+    <div class="choices" id="promoChoices"></div>
+  </div>
+</div>
+
+<!-- results -->
+<div class="overlay hidden" id="results">
+  <div class="card">
+    <div class="big" id="resTitle">Checkmate</div>
+    <div class="reason" id="resReason"></div>
+    <div class="newbest hidden" id="resBest"></div>
+    <button class="btn green" id="bReview">📈 Game Review</button>
+    <button class="btn primary" id="bAgain">Play again</button>
+    <div class="status hidden" id="rematchStatus"></div>
+    <button class="btn" id="bViewBoard">View board</button>
+    <button class="btn" id="bResMenu">Main menu</button>
+  </div>
+</div>
+
+<!-- message -->
+<div class="overlay hidden" id="msg">
+  <div class="card"><h2 id="msgTitle">Notice</h2><p class="sub" id="msgText"></p><button class="btn primary" id="msgOk">OK</button></div>
+</div>
+
+<!-- review -->
+<div id="review" class="hidden">
+  <div class="box" id="rvHead">
+    <h3><span>Game Review</span><button id="rvClose">✕ Close</button></h3>
+    <div id="rvLoading"><div class="status" id="rvStatus">Analysing…</div><div id="rvProgress"><div></div></div></div>
+    <div id="rvSummary" class="hidden">
+      <div class="acc"><div class="w"><b id="accW">–</b><span>White accuracy</span></div><div class="b"><b id="accB">–</b><span>Black accuracy</span></div></div>
+      <table class="counts" id="rvCounts"></table>
+    </div>
+  </div>
+  <div class="box" id="rvGraphBox"><canvas id="graph" width="600" height="180"></canvas></div>
+  <div class="box" id="rvInfoBox"><div id="rvInfo"></div><div id="rvNav" style="margin-top:10px">
+    <button class="btn" id="rvFirst">⏮</button><button class="btn" id="rvPrev">◀</button><button class="btn" id="rvNext">▶</button><button class="btn" id="rvLast">⏭</button>
+  </div></div>
+  <div class="box" id="rvList"></div>
+</div>
+
+<div id="nogl" class="hidden"><div><h2>WebGL isn't available</h2><p>Grandmaster 3D needs a browser with WebGL enabled. Try updating your browser or enabling hardware acceleration.</p><p><a href="../../" style="color:#e3b866">← Back to the arcade</a></p></div></div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

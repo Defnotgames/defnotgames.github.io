@@ -1,0 +1,10 @@
+{
+  "id": "buzzer-beater",
+  "name": "Buzzer Beater",
+  "tagline": "Flick-to-shoot 3D basketball: swishes, bank shots and buzzer-beaters",
+  "players": "1–4",
+  "modes": ["Three-Point Contest", "Arcade", "Around the World", "Shootout Party (2–4 hot-seat)", "H-O-R-S-E (2–4 local)"],
+  "controls": "Flick up to shoot (mouse/touch) · or hold Space, release in the green · ←/→ aim · Esc pause",
+  "bestUnit": "pts",
+  "bestHigherIsBetter": true
+}

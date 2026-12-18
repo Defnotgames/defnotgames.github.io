@@ -1,7 +1,8 @@
 /**
  * DefNotGames — script.js
- * Six hand-rolled browser games + site UI.
- * High scores persist in localStorage. No dependencies.
+ * Home page (featured showcase, library, recently played) + six built-in
+ * 2D games that open in a modal. Best scores persist in localStorage.
+ * No dependencies, no network requests.
  */
 
 'use strict';
@@ -9,6 +10,7 @@
 /* ═══════════════════ Helpers & storage ═══════════════════ */
 
 const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const store = {
   key: 'dng-best-v1',
@@ -24,6 +26,22 @@ const store = {
   },
 };
 
+/* "Recently played": { id: timestamp } under its own key. */
+const recent = {
+  key: 'dng-recent-v1',
+  all() {
+    try { return JSON.parse(localStorage.getItem(this.key)) || {}; }
+    catch { return {}; }
+  },
+  touch(id) {
+    try {
+      const a = this.all();
+      a[id] = Date.now();
+      localStorage.setItem(this.key, JSON.stringify(a));
+    } catch { /* storage unavailable — ignore */ }
+  },
+};
+
 let toastTimer;
 function toast(msg) {
   const t = $('#toast');
@@ -33,100 +51,446 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-/* ═══════════════════ Game registry ═══════════════════ */
+/* ═══════════════════════════════════════════════════════════════════
+   NEW 3D GAMES — edit names, taglines and player info HERE.
+   Each game lives at games/<slug>/ and ships thumb.jpg + meta.json.
+   fmt:  'lap'  best lap in ms, shown m:ss.mmm
+         'ai'   AI level beaten (1–4)
+         'int'  plain number followed by `unit`
+   lower: true when a smaller number is a better score.
+   local / online: multiplayer modes (drives badges + the Multiplayer filter).
+   ═══════════════════════════════════════════════════════════════════ */
+const NEW_GAMES = [
+  { slug: 'neon-drift',    name: 'Neon Drift',      genre: 'Racing',   players: '1–2 split-screen',    local: true,  online: false,
+    tagline: 'Drift a synthwave circuit and outrun five rivals',
+    fmt: 'lap', unit: 'best lap', lower: true,  accent: '#ff4f9a', glyph: 'drift' },
+  { slug: 'chess-3d',      name: 'Grandmaster 3D',  genre: 'Strategy', players: '1–2, online',         local: true,  online: true,
+    tagline: 'Hand-turned pieces, a real engine, and online play',
+    fmt: 'ai', unit: 'AI level', lower: false, accent: '#e8c36a', glyph: 'chess' },
+  { slug: 'tank-arena',    name: 'Tank Arena',      genre: 'Action',   players: '1–2 co-op / versus',  local: true,  online: false,
+    tagline: 'Ricochet shells through three destructible arenas',
+    fmt: 'int', unit: 'pts', lower: false, accent: '#9bd44a', glyph: 'tank' },
+  { slug: 'mini-golf',     name: 'Putt Planet',     genre: 'Sports',   players: '1–4 hot-seat',        local: true,  online: false,
+    tagline: 'Nine floating holes, windmills, and water hazards',
+    fmt: 'int', unit: 'strokes', lower: true,  accent: '#3fe0a2', glyph: 'golf' },
+  { slug: 'bowling-3d',    name: 'Strike Zone',     genre: 'Sports',   players: '1–4 hot-seat',        local: true,  online: false,
+    tagline: 'Real pin physics in a retro-neon alley',
+    fmt: 'int', unit: 'pts', lower: false, accent: '#ff8a3d', glyph: 'bowling' },
+  { slug: 'void-squadron', name: 'Void Squadron',   genre: 'Shooter',  players: '1–2 co-op',           local: true,  online: false,
+    tagline: 'Barrel-roll through asteroid belts and boss fights',
+    fmt: 'int', unit: 'pts', lower: false, accent: '#4de1ff', glyph: 'ship' },
+  { slug: 'air-hockey',    name: 'Glow Puck',       genre: 'Arcade',   players: '1–2, online',         local: true,  online: true,
+    tagline: 'Lightning-fast air hockey against friends or AI',
+    fmt: 'ai', unit: 'AI level', lower: false, accent: '#ff5a4d', glyph: 'puck' },
+  { slug: 'rooftop-rush',  name: 'Rooftop Rush',    genre: 'Runner',   players: '1–2 split-screen',    local: true,  online: false,
+    tagline: 'Sprint, slide and leap across an endless skyline',
+    fmt: 'int', unit: 'm', lower: false, accent: '#ffd23f', glyph: 'roof' },
+  { slug: 'pool-8ball',    name: 'Corner Pocket',   genre: 'Sports',   players: '1–2, online',         local: true,  online: true,
+    tagline: 'Full 8-ball rules with spin, banks and a sharp AI',
+    fmt: 'int', unit: 'shots', lower: true,  accent: '#3fb8a8', glyph: 'pool' },
+  { slug: 'buzzer-beater', name: 'Buzzer Beater',   genre: 'Sports',   players: '1–4 hot-seat',        local: true,  online: false,
+    tagline: 'Beat the shot clock in a three-point shootout',
+    fmt: 'int', unit: 'pts', lower: false, accent: '#ff7a1a', glyph: 'hoop' },
+];
+
+/* Slugs shown in the featured showcase, in order. */
+const FEATURED = ['neon-drift', 'void-squadron', 'chess-3d', 'tank-arena', 'pool-8ball'];
+
+/* Inline SVG glyphs (64×64, stroke only) used as the fallback art
+   when a game's thumb.jpg is missing. */
+const GLYPHS = {
+  drift:   '<path d="M6 50C20 50 22 32 34 32S48 16 58 16"/><path d="M6 60C22 60 30 44 40 44S52 30 58 28" opacity=".5"/><path d="M50 8l8 8-9 4"/>',
+  chess:   '<circle cx="32" cy="17" r="7"/><path d="M26 27h12l5 15H21z"/><path d="M16 50h32v8H16z"/><path d="M20 42h24v8H20z"/>',
+  tank:    '<path d="M6 46h52v10H6z"/><path d="M16 34h28v12H16z"/><path d="M44 38h16" stroke-width="5"/><path d="M12 51h40" opacity=".5"/>',
+  golf:    '<ellipse cx="32" cy="54" rx="22" ry="6"/><path d="M32 54V8"/><path d="M32 8l18 8-18 8"/><circle cx="14" cy="46" r="4"/>',
+  bowling: '<circle cx="22" cy="42" r="14"/><circle cx="17" cy="37" r="1.6"/><circle cx="23" cy="35" r="1.6"/><circle cx="20" cy="42" r="1.6"/><path d="M47 8c-4 4-3 10-1 13-5 6-5 18-1 26h12c4-8 4-20-1-26 2-3 3-9-1-13z"/>',
+  ship:    '<path d="M32 6l9 26 15 14-15-4-9 12-9-12-15 4 15-14z"/><path d="M32 22v14"/>',
+  puck:    '<circle cx="32" cy="32" r="26"/><path d="M6 32h52" opacity=".5"/><circle cx="22" cy="42" r="10"/><circle cx="44" cy="22" r="5"/>',
+  roof:    '<path d="M4 58V38h14v20M18 58V28h12v30M30 58V40h14v18M44 58V32h16v26"/><circle cx="36" cy="12" r="4"/><path d="M36 17l-5 9m5-9l7 7m-7-7l-2 10"/>',
+  pool:    '<circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="12"/><circle cx="32" cy="28" r="3.5"/><circle cx="32" cy="36" r="4.5"/>',
+  hoop:    '<circle cx="32" cy="32" r="26"/><path d="M6 32h52M32 6v52M14 13c9 9 9 29 0 38M50 13c-9 9-9 29 0 38"/>',
+};
+
+/* ═══════════════════ Classic game registry (modal games) ═══════════════════ */
+
+/* Little illustrations for the six classics: 320×200 SVG scenes. */
+const CLASSIC_ART = {
+  snake: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><pattern id="gs" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#fff" stroke-opacity=".07"/></pattern></defs>
+    <rect width="320" height="200" fill="#0f1a12"/><rect width="320" height="200" fill="url(#gs)"/>
+    <g fill="#7bdc5a"><rect x="60" y="100" width="20" height="20"/><rect x="80" y="100" width="20" height="20"/><rect x="100" y="100" width="20" height="20"/><rect x="100" y="80" width="20" height="20"/><rect x="100" y="60" width="20" height="20"/><rect x="120" y="60" width="20" height="20"/><rect x="140" y="60" width="20" height="20"/><rect x="160" y="60" width="20" height="20"/></g>
+    <rect x="160" y="60" width="20" height="20" fill="#d6ffc7"/><rect x="170" y="66" width="4" height="4" fill="#0f1a12"/>
+    <rect x="220" y="120" width="20" height="20" fill="#ff4a3d"/></svg>`,
+  '2048': `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="320" height="200" fill="#1b1608"/>
+    <g font-family="Impact,'Arial Narrow',sans-serif" font-weight="900" font-size="26" text-anchor="middle" fill="#14110a">
+    <rect x="70" y="20" width="76" height="76" fill="#5a4a22"/><rect x="154" y="20" width="76" height="76" fill="#f2b13a"/>
+    <text x="192" y="68">128</text>
+    <rect x="70" y="104" width="76" height="76" fill="#e7d8a8"/><text x="108" y="152">8</text>
+    <rect x="154" y="104" width="76" height="76" fill="#ff7a3a"/><text x="192" y="152">512</text>
+    <rect x="238" y="104" width="30" height="76" fill="#3a2f14"/><rect x="238" y="20" width="30" height="76" fill="#3a2f14"/></g></svg>`,
+  breakout: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="320" height="200" fill="#1a0e0d"/>
+    <g>${['#ff4a3d', '#ff8a3d', '#ffc400', '#7bdc5a', '#4de1ff'].map((c, r) =>
+      Array.from({ length: 7 }, (_, i) => `<rect x="${24 + i * 38}" y="${22 + r * 16}" width="34" height="12" fill="${c}"${r === 1 && i === 3 || r === 2 && i === 4 ? ' opacity="0"' : ''}/>`).join('')).join('')}</g>
+    <path d="M150 150L190 112" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 5"/>
+    <circle cx="150" cy="150" r="6" fill="#f2ecd8"/><rect x="108" y="176" width="84" height="10" fill="#f2ecd8"/></svg>`,
+  flappy: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="320" height="200" fill="#08171d"/>
+    <g fill="#4de1ff"><rect x="56" y="0" width="44" height="64"/><rect x="50" y="56" width="56" height="10"/><rect x="56" y="124" width="44" height="76"/><rect x="50" y="118" width="56" height="10"/>
+    <rect x="206" y="0" width="44" height="100"/><rect x="200" y="92" width="56" height="10"/><rect x="206" y="160" width="44" height="40"/><rect x="200" y="154" width="56" height="10"/></g>
+    <g fill="#08171d" opacity=".45"><rect x="68" y="0" width="8" height="64"/><rect x="68" y="124" width="8" height="76"/><rect x="218" y="0" width="8" height="100"/><rect x="218" y="160" width="8" height="40"/></g>
+    <rect x="132" y="86" width="26" height="20" fill="#ffc400"/><rect x="148" y="90" width="5" height="5" fill="#08171d"/><rect x="156" y="95" width="10" height="6" fill="#ff4a3d"/></svg>`,
+  memory: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="320" height="200" fill="#16130a"/>
+    ${[0, 1, 2, 3].map(c => [0, 1].map(r => {
+      const x = 44 + c * 62, y = 26 + r * 78, up = (c + r * 4) % 3 === 0;
+      return up
+        ? `<rect x="${x}" y="${y}" width="54" height="68" fill="#e8c36a"/><circle cx="${x + 27}" cy="${y + 34}" r="${12 + c * 2}" fill="#16130a"/>`
+        : `<rect x="${x}" y="${y}" width="54" height="68" fill="#262113" stroke="#e8c36a" stroke-opacity=".5"/><path d="M${x + 12} ${y + 12}l30 44M${x + 42} ${y + 12}l-30 44" stroke="#e8c36a" stroke-opacity=".18"/>`;
+    }).join('')).join('')}</svg>`,
+  ttt: `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="320" height="200" fill="#0d1519"/>
+    <g stroke="#f2ecd8" stroke-opacity=".45" stroke-width="3"><path d="M133 24v152M187 24v152M80 76h160M80 124h160"/></g>
+    <g stroke="#4de1ff" stroke-width="7" fill="none" stroke-linecap="square"><path d="M92 36l30 30M122 36L92 66"/><path d="M146 88l30 30M176 88l-30 30"/><path d="M200 136l30 30M230 136l-30 30"/></g>
+    <g stroke="#ff4a3d" stroke-width="7" fill="none"><circle cx="160" cy="50" r="14"/><circle cx="214" cy="102" r="14"/><circle cx="106" cy="152" r="14"/></g></svg>`,
+};
 
 const GAMES = [
   {
-    id: 'snake', name: 'Snake', tag: 'arcade', emoji: '🐍',
+    id: 'snake', name: 'Snake', tag: 'arcade', genre: 'Arcade', accent: '#7bdc5a',
     desc: 'The timeless classic. Eat, grow, and try not to bite yourself.',
-    grad: 'linear-gradient(135deg, #065f46, #34d399)',
     controls: 'Arrow keys / WASD to steer · swipe on mobile',
     unit: 'pts', better: 'high', factory: (s, a) => snakeGame(s, a),
   },
   {
-    id: '2048', name: '2048', tag: 'puzzle', emoji: '🔢',
+    id: '2048', name: '2048', tag: 'puzzle', genre: 'Puzzle', accent: '#f2b13a',
     desc: 'Slide tiles, merge numbers, chase the mythical 2048 tile.',
-    grad: 'linear-gradient(135deg, #92400e, #fbbf24)',
     controls: 'Arrow keys to slide · swipe on mobile',
     unit: 'pts', better: 'high', factory: (s, a) => game2048(s, a),
   },
   {
-    id: 'breakout', name: 'Breakout', tag: 'arcade', emoji: '🧱',
+    id: 'breakout', name: 'Breakout', tag: 'arcade', genre: 'Arcade', accent: '#ff4a3d',
     desc: 'Smash every brick. Three balls, rising speed, no mercy.',
-    grad: 'linear-gradient(135deg, #9f1239, #fb7185)',
     controls: 'Move mouse / drag to steer · click or Space to launch',
     unit: 'pts', better: 'high', factory: (s, a) => breakoutGame(s, a),
   },
   {
-    id: 'flappy', name: 'Flappy Byte', tag: 'arcade', emoji: '🐤',
+    id: 'flappy', name: 'Flappy Byte', tag: 'arcade', genre: 'Arcade', accent: '#4de1ff',
     desc: 'One button. Infinite pipes. How far can you flap?',
-    grad: 'linear-gradient(135deg, #0e7490, #67e8f9)',
     controls: 'Click, tap or Space to flap',
     unit: 'pipes', better: 'high', factory: (s, a) => flappyGame(s, a),
   },
   {
-    id: 'memory', name: 'Memory Match', tag: 'puzzle', emoji: '🧠',
+    id: 'memory', name: 'Memory Match', tag: 'puzzle', genre: 'Puzzle', accent: '#e8c36a',
     desc: 'Flip the cards, find the pairs, train that beautiful brain.',
-    grad: 'linear-gradient(135deg, #5b21b6, #c4b5fd)',
     controls: 'Click or tap cards to flip them',
     unit: 'moves', better: 'low', factory: (s, a) => memoryGame(s, a),
   },
   {
-    id: 'ttt', name: 'Tic-Tac-Toe', tag: 'classic', emoji: '⭕',
+    id: 'ttt', name: 'Tic-Tac-Toe', tag: 'classic', genre: 'Strategy', accent: '#4de1ff',
     desc: 'Three difficulties. Impossible mode is exactly that.',
-    grad: 'linear-gradient(135deg, #1e3a8a, #93c5fd)',
     controls: 'Click or tap a square · you are X · pick a difficulty up top',
     unit: 'wins', better: 'high', factory: (s, a) => tttGame(s, a),
   },
 ];
 
-/* ═══════════════════ Card grid ═══════════════════ */
+/* ═══════════════════ Unified library ═══════════════════ */
 
-function bestLabel(g) {
-  const b = store.get(g.id);
-  return b === undefined
-    ? `Best <strong>—</strong>`
-    : `Best <strong>${b}</strong> ${g.unit}`;
+const LIBRARY = [
+  ...NEW_GAMES.map((g, i) => ({
+    id: g.slug, kind: '3d', name: g.name, genre: g.genre, tagline: g.tagline,
+    players: g.players, local: g.local, online: g.online, multi: g.local || g.online,
+    fmt: g.fmt, unit: g.unit, lower: g.lower, accent: g.accent, glyph: g.glyph,
+    href: `games/${g.slug}/`, thumb: `games/${g.slug}/thumb.jpg`, order: i,
+  })),
+  ...GAMES.map((g, i) => ({
+    id: g.id, kind: 'classic', name: g.name, genre: g.genre, tagline: g.desc,
+    players: '1 player', local: false, online: false, multi: false,
+    fmt: 'int', unit: g.unit, lower: g.better === 'low', accent: g.accent,
+    href: `#play-${g.id}`, order: NEW_GAMES.length + i,
+  })),
+];
+const byId = id => LIBRARY.find(g => g.id === id);
+
+const pad2 = n => String(n).padStart(2, '0');
+
+function fmtBest(g) {
+  const raw = store.get(g.id);
+  const v = Number(raw);
+  if (raw === undefined || raw === null || raw === '' || !Number.isFinite(v)) return null;
+  if (g.fmt === 'lap') {
+    const m = Math.floor(v / 60000);
+    const s = Math.floor((v % 60000) / 1000);
+    const ms = Math.round(v % 1000);
+    return `${m}:${pad2(s)}.${String(ms).padStart(3, '0')}`;
+  }
+  if (g.fmt === 'ai') return `AI level ${v} beaten`;
+  return `${v.toLocaleString('en-US')} ${g.unit}`;
 }
 
-function renderGrid(filter = 'all') {
-  const grid = $('#gamesGrid');
-  grid.innerHTML = GAMES
-    .filter(g => filter === 'all' || g.tag === filter)
-    .map(g => `
-      <button class="game-card" data-game="${g.id}" aria-label="Play ${g.name}">
-        <div class="gc-thumb" style="background:${g.grad}">
-          <span class="gc-emoji">${g.emoji}</span>
-          <span class="gc-tag">${g.tag}</span>
-        </div>
-        <div class="gc-body">
-          <div class="gc-name">${g.name}</div>
-          <p class="gc-desc">${g.desc}</p>
-          <div class="gc-foot">
-            <span class="gc-best">${bestLabel(g)}</span>
-            <span class="gc-play">Play →</span>
-          </div>
-        </div>
-      </button>`)
-    .join('');
+/* ═══════════════════ Card art ═══════════════════ */
+
+function artHTML(g, withImg = true) {
+  if (g.kind === 'classic') {
+    return `<div class="art art-classic" style="--c:${g.accent}">${CLASSIC_ART[g.id]}</div>`;
+  }
+  return `<div class="art" style="--c:${g.accent}">
+      <svg class="art-glyph" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${GLYPHS[g.glyph]}</svg>
+      <span class="art-name" aria-hidden="true">${g.name}</span>
+      ${withImg ? `<img class="art-img" data-thumb src="${g.thumb}" alt="" loading="lazy" decoding="async" draggable="false">` : ''}
+    </div>`;
 }
 
-$('#gamesGrid').addEventListener('click', e => {
-  const card = e.target.closest('.game-card');
-  if (card) openGame(card.dataset.game);
+const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5l11 6.5-11 6.5z" fill="currentColor"/></svg>';
+
+function badgesHTML(g) {
+  const b = [];
+  if (g.kind === '3d') b.push('<span class="tag tag-3d">3D</span>');
+  if (g.local) b.push('<span class="tag">Local</span>');
+  if (g.online) b.push('<span class="tag tag-online">Online</span>');
+  return b.join('');
+}
+
+function cardHTML(g) {
+  const best = fmtBest(g);
+  return `<a class="card" href="${g.href}" data-id="${g.id}" data-kind="${g.kind}" aria-label="Play ${g.name}">
+      <div class="card-art">${artHTML(g)}<span class="card-badges">${badgesHTML(g)}</span></div>
+      <div class="card-body">
+        <div class="card-top"><h3 class="card-name">${g.name}</h3><span class="card-genre">${g.genre}</span></div>
+        <p class="card-tag">${g.tagline}</p>
+        <div class="card-foot">
+          <span class="card-players">${g.players}</span>
+          <span class="card-best${best ? '' : ' none'}">${best ? `<i>Best</i> ${best}` : 'No score yet'}</span>
+        </div>
+      </div>
+    </a>`;
+}
+
+function miniHTML(g) {
+  const best = fmtBest(g);
+  return `<a class="mini" href="${g.href}" data-id="${g.id}" data-kind="${g.kind}" aria-label="Play ${g.name}">
+      <div class="mini-art">${artHTML(g)}</div>
+      <div class="mini-body"><strong>${g.name}</strong><span>${best || g.genre}</span></div>
+      <span class="mini-go">${ICON_PLAY}</span>
+    </a>`;
+}
+
+/* Any thumbnail that fails to load is removed so the fallback art shows. */
+document.addEventListener('error', e => {
+  if (e.target && e.target.matches && e.target.matches('img[data-thumb]')) e.target.remove();
+}, true);
+
+/* Activating a card: record it, then either open the modal (classic) or
+   let the normal link navigation happen (3D). */
+function activate(e) {
+  const a = e.target.closest('a[data-id]');
+  if (!a) return;
+  recent.touch(a.dataset.id);
+  if (a.dataset.kind === 'classic') {
+    e.preventDefault();
+    openGame(a.dataset.id, a);
+  }
+}
+document.addEventListener('click', e => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  activate(e);
+});
+document.addEventListener('auxclick', e => {
+  const a = e.target.closest && e.target.closest('a[data-id]');
+  if (a) recent.touch(a.dataset.id);
 });
 
-$('#filterChips').addEventListener('click', e => {
-  const chip = e.target.closest('.chip');
-  if (!chip) return;
-  $('#filterChips .active')?.classList.remove('active');
-  chip.classList.add('active');
-  renderGrid(chip.dataset.filter);
+/* ═══════════════════ Library: filters, search, sort ═══════════════════ */
+
+const state = { type: 'all', genre: 'all', multi: false, q: '', sort: 'default' };
+
+function visibleGames() {
+  const q = state.q.trim().toLowerCase();
+  let list = LIBRARY.filter(g =>
+    (state.type === 'all' || g.kind === state.type) &&
+    (state.genre === 'all' || g.genre === state.genre) &&
+    (!state.multi || g.multi) &&
+    (!q || `${g.name} ${g.id} ${g.genre} ${g.tagline}`.toLowerCase().includes(q)));
+  if (state.sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+  else if (state.sort === 'recent') {
+    const r = recent.all();
+    list = [...list].sort((a, b) => (r[b.id] || 0) - (r[a.id] || 0) || a.order - b.order);
+  }
+  return list;
+}
+
+function renderGrid() {
+  const list = visibleGames();
+  $('#gamesGrid').innerHTML = list.map(cardHTML).join('');
+  $('#emptyState').hidden = list.length > 0;
+  $('#resultCount').textContent = `${list.length} of ${LIBRARY.length} games`;
+}
+
+function renderRecent() {
+  const r = recent.all();
+  const items = Object.entries(r)
+    .filter(([id]) => byId(id))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([id]) => byId(id));
+  const sec = $('#recentSection');
+  sec.hidden = items.length === 0;
+  $('#recentRow').innerHTML = items.map(miniHTML).join('');
+}
+
+function renderAll() {
+  renderGrid();
+  renderRecent();
+  renderFeaturedBest();
+}
+
+function setSeg(group, attr, value) {
+  $$(`#${group} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
+}
+
+function initLibrary() {
+  // genre options
+  const genres = [...new Set(LIBRARY.map(g => g.genre))].sort();
+  $('#genreSel').innerHTML = '<option value="all">All genres</option>' +
+    genres.map(x => `<option>${x}</option>`).join('');
+
+  $('#typeSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.type = b.dataset.type; setSeg('typeSeg', 'type', state.type); renderGrid();
+  });
+  $('#genreSel').addEventListener('change', e => { state.genre = e.target.value; renderGrid(); });
+  $('#multiBtn').addEventListener('click', e => {
+    state.multi = !state.multi;
+    e.currentTarget.setAttribute('aria-pressed', String(state.multi));
+    renderGrid();
+  });
+  $('#searchInput').addEventListener('input', e => { state.q = e.target.value; renderGrid(); });
+  $('#sortSel').addEventListener('change', e => { state.sort = e.target.value; renderGrid(); });
+  $('#resetBtn').addEventListener('click', () => {
+    Object.assign(state, { type: 'all', genre: 'all', multi: false, q: '', sort: 'default' });
+    setSeg('typeSeg', 'type', 'all');
+    $('#genreSel').value = 'all'; $('#sortSel').value = 'default'; $('#searchInput').value = '';
+    $('#multiBtn').setAttribute('aria-pressed', 'false');
+    renderGrid();
+  });
+  $('#randomBtn').addEventListener('click', () => {
+    const g = LIBRARY[Math.floor(Math.random() * LIBRARY.length)];
+    recent.touch(g.id);
+    if (g.kind === 'classic') openGame(g.id, $('#randomBtn'));
+    else location.href = g.href;
+  });
+}
+
+/* "/" focuses search (unless you're already typing somewhere). */
+window.addEventListener('keydown', e => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+  if (modal.classList.contains('open')) return;
+  e.preventDefault();
+  const s = $('#searchInput');
+  s.focus(); s.select();
 });
 
-$('#luckyBtn').addEventListener('click', () => {
-  openGame(GAMES[Math.floor(Math.random() * GAMES.length)].id);
-});
+/* ═══════════════════ Featured showcase ═══════════════════ */
+
+const featured = { i: 0, timer: null, paused: false, list: FEATURED.map(byId).filter(Boolean) };
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const FEATURE_MS = 7000;
+
+function featuredInfoHTML(g, i) {
+  const best = fmtBest(g);
+  return `<div class="fi-meta"><span>No. ${pad2(i + 1)}/${pad2(featured.list.length)}</span><span>${g.genre}</span></div>
+    <h2 class="fi-name">${g.name}</h2>
+    <p class="fi-tag">${g.tagline}</p>
+    <div class="fi-badges">${badgesHTML(g)}<span class="fi-players">${g.players}</span></div>
+    <div class="fi-best${best ? '' : ' none'}"><i>Your best</i><b>${best || '—'}</b></div>
+    <a class="btn-play" href="${g.href}" data-id="${g.id}" data-kind="${g.kind}">${ICON_PLAY}<span>Play ${g.name}</span></a>`;
+}
+
+function renderFeaturedBest() {
+  const g = featured.list[featured.i];
+  if (g) $('#fInfo').innerHTML = featuredInfoHTML(g, featured.i);
+}
+
+function initFeatured() {
+  const L = featured.list;
+  $('#fStage').insertAdjacentHTML('afterbegin', L.map((g, i) =>
+    `<a class="slide${i === 0 ? ' is-active' : ''}" href="${g.href}" data-id="${g.id}" data-kind="${g.kind}" tabindex="-1" aria-hidden="${i !== 0}" aria-label="Play ${g.name}">${artHTML(g)}</a>`).join(''));
+  $('#fTabs').innerHTML = L.map((g, i) =>
+    `<button type="button" class="ftab" data-i="${i}" style="--c:${g.accent}" aria-current="${i === 0}">
+       <b>${pad2(i + 1)}</b><span class="ftab-name">${g.name}</span><em>${g.genre}</em><i class="ftab-bar"></i></button>`).join('');
+  renderFeaturedBest();
+
+  $('#fTabs').addEventListener('click', e => {
+    const b = e.target.closest('.ftab'); if (b) goFeatured(+b.dataset.i, true);
+  });
+  $('#fPrev').addEventListener('click', () => goFeatured(featured.i - 1, true));
+  $('#fNext').addEventListener('click', () => goFeatured(featured.i + 1, true));
+  $('#fPause').addEventListener('click', () => {
+    featured.paused = !featured.paused;
+    syncPause();
+    featured.paused ? stopFeatured() : startFeatured();
+  });
+  const showcase = $('#showcase');
+  ['pointerenter', 'focusin'].forEach(ev => showcase.addEventListener(ev, stopFeatured));
+  showcase.addEventListener('pointerleave', () => { if (!showcase.matches(':focus-within')) startFeatured(); });
+  showcase.addEventListener('focusout', () => { if (!showcase.matches(':hover')) startFeatured(); });
+  showcase.addEventListener('keydown', e => {
+    if (e.target.closest('.ftab') || e.target.closest('.fctl')) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' && e.target.closest('.ftab')) { e.preventDefault(); goFeatured(featured.i + 1, true); focusTab(); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' && e.target.closest('.ftab')) { e.preventDefault(); goFeatured(featured.i - 1, true); focusTab(); }
+    }
+  });
+  if (reduceMotion.matches) featured.paused = true;
+  syncPause();
+  startFeatured();
+}
+
+function focusTab() { $$('#fTabs .ftab')[featured.i]?.focus(); }
+
+function syncPause() {
+  const b = $('#fPause');
+  b.setAttribute('aria-pressed', String(featured.paused));
+  b.setAttribute('aria-label', featured.paused ? 'Resume auto-advance' : 'Pause auto-advance');
+  $('#showcase').classList.toggle('autoplay', !featured.paused);
+}
+
+function stopFeatured() {
+  clearTimeout(featured.timer);
+  $('#showcase').classList.remove('running');
+}
+function startFeatured() {
+  stopFeatured();
+  if (featured.paused || reduceMotion.matches || document.hidden) return;
+  const sc = $('#showcase');
+  void sc.offsetWidth;            // restart the progress-bar animation
+  sc.classList.add('running');
+  featured.timer = setTimeout(() => goFeatured(featured.i + 1, false), FEATURE_MS);
+}
+document.addEventListener('visibilitychange', () => document.hidden ? stopFeatured() : startFeatured());
+
+function goFeatured(n, user) {
+  const L = featured.list;
+  n = (n + L.length) % L.length;
+  if (n === featured.i) { if (!user) startFeatured(); return; }
+  const slides = $$('#fStage .slide');
+  slides.forEach(s => s.classList.remove('was'));
+  slides[featured.i].classList.remove('is-active');
+  slides[featured.i].classList.add('was');
+  slides[featured.i].setAttribute('aria-hidden', 'true');
+  slides[n].classList.add('is-active');
+  slides[n].setAttribute('aria-hidden', 'false');
+  setTimeout(() => slides.forEach(s => s.classList.remove('was')), 800);
+  featured.i = n;
+  $$('#fTabs .ftab').forEach((t, i) => t.setAttribute('aria-current', String(i === n)));
+  const info = $('#fInfo');
+  info.classList.remove('enter'); void info.offsetWidth;
+  renderFeaturedBest();
+  info.classList.add('enter');
+  startFeatured();
+}
 
 $('#year').textContent = new Date().getFullYear();
 
@@ -176,16 +540,20 @@ function mount(g) {
   current = { game: g, instance: g.factory(stage, makeApi(g)) };
 }
 
-function openGame(id) {
+let opener = null;
+function openGame(id, from) {
   const g = GAMES.find(x => x.id === id);
   if (!g) return;
-  $('#gmTitle').textContent = `${g.emoji} ${g.name}`;
+  opener = from || document.activeElement;
+  recent.touch(id);
+  $('#gmTitle').textContent = g.name;
   $('#gmControls').textContent = g.controls;
   updateBestChip(g);
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
   mount(g);
+  $('#gmBack').focus();
 }
 
 function restartGame() {
@@ -199,7 +567,9 @@ function closeGame() {
   modal.classList.remove('open');
   modal.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
-  renderGrid($('#filterChips .active')?.dataset.filter || 'all');
+  renderAll();
+  if (opener && opener.isConnected) opener.focus();
+  opener = null;
 }
 
 $('#gmBack').addEventListener('click', closeGame);
@@ -760,9 +1130,9 @@ function tttGame(stage, api) {
   wrap.className = 'ttt-wrap';
   wrap.innerHTML = `
     <div class="ttt-modes" id="tttModes">
-      <button class="chip" data-mode="easy">😌 Easy</button>
-      <button class="chip active" data-mode="normal">🙂 Normal</button>
-      <button class="chip" data-mode="impossible">😈 Impossible</button>
+      <button class="ttt-mode" data-mode="easy">Easy</button>
+      <button class="ttt-mode active" data-mode="normal">Normal</button>
+      <button class="ttt-mode" data-mode="impossible">Impossible</button>
     </div>
     <div class="ttt-status" id="tttStatus">Your move — you're X</div>
     <div class="board-ttt" id="tttBoard">
@@ -775,7 +1145,7 @@ function tttGame(stage, api) {
   const nextBtn = wrap.querySelector('#tttNext');
 
   wrap.querySelector('#tttModes').addEventListener('click', e => {
-    const chip = e.target.closest('.chip');
+    const chip = e.target.closest('.ttt-mode');
     if (!chip || chip.dataset.mode === mode) return;
     mode = chip.dataset.mode;
     wrap.querySelector('#tttModes .active')?.classList.remove('active');
@@ -900,8 +1270,17 @@ function tttGame(stage, api) {
 
 /* ═══════════════════ Init ═══════════════════ */
 
-renderGrid();
+initLibrary();
+initFeatured();
+renderAll();
 
-// Deep links: #play-<id> opens a game directly (e.g. index.html#play-snake)
-const hashGame = location.hash.match(/^#play-(.+)$/);
-if (hashGame) openGame(hashGame[1]);
+// Returning via the back button: refresh bests / recents.
+window.addEventListener('pageshow', e => { if (e.persisted) renderAll(); });
+
+// Deep links: #play-<id> opens a classic game directly (e.g. index.html#play-snake)
+function openFromHash() {
+  const m = location.hash.match(/^#play-(.+)$/);
+  if (m && GAMES.some(g => g.id === m[1]) && !modal.classList.contains('open')) openGame(m[1]);
+}
+openFromHash();
+window.addEventListener('hashchange', openFromHash);

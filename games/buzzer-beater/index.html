@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Buzzer Beater — DefNotGames</title>
+<meta name="description" content="3D basketball shootout: Three-Point Contest, Arcade, Around the World and H-O-R-S-E.">
+<script type="importmap">
+{ "imports": {
+  "three": "../../vendor/three/build/three.module.js",
+  "three/addons/": "../../vendor/three/addons/",
+  "cannon-es": "../../vendor/cannon-es.js"
+} }
+</script>
+<style>
+  :root {
+    --navy: #14234a; --navy2: #0b1530; --orange: #f26a1b; --gold: #ffb22e; --cream: #f6f0e4; --red: #e0344a;
+    --glass: rgba(10, 16, 34, 0.72); --line: rgba(255,255,255,0.12);
+    --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #05070d; color: var(--cream); font-family: var(--font); overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+  #app { position: fixed; inset: 0; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  .hidden { display: none !important; }
+  button { font-family: var(--font); cursor: pointer; color: inherit; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  .hud-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .panel { background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 6px 14px 8px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+  .lbl { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #9fb0d8; font-weight: 700; white-space: nowrap; }
+  .big { font-size: 34px; font-weight: 900; line-height: 1.02; font-variant-numeric: tabular-nums; }
+  .sub { font-size: 12px; color: #c9d3ee; font-weight: 600; min-height: 14px; }
+  #hud-clock-wrap { text-align: center; min-width: 128px; }
+  #hud-clock { color: #ff4a3a; text-shadow: 0 0 14px rgba(255,60,40,0.55); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #hud-clock.calm { color: var(--gold); text-shadow: 0 0 12px rgba(255,178,46,0.4); }
+  .hud-btns { display: flex; gap: 8px; pointer-events: auto; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); display: grid; place-items: center; }
+  .icon-btn svg { width: 20px; height: 20px; fill: var(--cream); }
+  .icon-btn:hover { border-color: rgba(255,255,255,0.35); }
+  #hud-bottom { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+  .rack { display: flex; gap: 4px; padding: 6px 8px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); }
+  .rack.cur { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 18px rgba(255,178,46,0.35); }
+  .dot { width: 13px; height: 13px; border-radius: 50%; background: #3a4566; border: 2px solid #56628a; }
+  .dot.money { border-color: #e7eefc; background: linear-gradient(135deg, #d3263a 0 50%, #1c3a8c 50% 100%); opacity: 0.55; }
+  .dot.hit { background: var(--orange); border-color: #ffd2b5; box-shadow: 0 0 8px rgba(242,106,27,0.8); opacity: 1; }
+  .dot.money.hit { background: linear-gradient(135deg, #ff3b52 0 50%, #3d6bff 50% 100%); box-shadow: 0 0 10px rgba(255,255,255,0.8); }
+  .dot.miss { background: #1a2036; border-color: #2b3350; opacity: 0.6; }
+  .dot.miss::after { content: ''; }
+  .chip { padding: 6px 12px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); font-weight: 800; font-size: 14px; white-space: nowrap; }
+  .horse-row { display: flex; align-items: center; gap: 8px; }
+  .horse-row .nm { font-weight: 800; font-size: 13px; min-width: 34px; }
+  .horse-row .lt { display: flex; gap: 2px; }
+  .horse-row .lt span { width: 18px; text-align: center; font-weight: 900; color: #6c7aa6; opacity: 0.55; }
+  .horse-row .lt span.on { opacity: 1; }
+  .horse-row .lt span.on { color: var(--red); text-shadow: 0 0 8px rgba(224,52,74,0.6); }
+  .horse-row.turn { color: var(--gold); }
+  .horse-row.out { opacity: 0.4; text-decoration: line-through; }
+  #hud-streak { position: absolute; left: 14px; top: 96px; font-weight: 900; font-style: italic; font-size: 20px; color: var(--gold); text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+  #hud-streak.fire { color: #ff7a1a; text-shadow: 0 0 14px rgba(255,90,20,0.9); animation: pulse 0.6s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.08); } }
+  #shot-req { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); font-weight: 800; font-size: 14px; padding: 6px 14px; border-radius: 999px; background: rgba(242,106,27,0.9); color: #fff; white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,0.3); }
+  #hint { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 700; color: rgba(246,240,228,0.85); text-shadow: 0 2px 8px #000; white-space: nowrap; transition: opacity 0.4s; }
+
+  /* shot meter */
+  #meter { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; transition: opacity 0.2s; }
+  #meter .bar { position: relative; width: 22px; height: 220px; border-radius: 12px; background: rgba(8,12,26,0.75); border: 2px solid rgba(255,255,255,0.25); overflow: hidden; }
+  #meter .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(to top, #ffb22e, #f26a1b 60%, #ff2e4d); }
+  #meter .band { position: absolute; left: -2px; right: -2px; height: 10%; bottom: 50%; background: rgba(80,255,160,0.35); border-top: 2px solid #5dffa8; border-bottom: 2px solid #5dffa8; z-index: 2; }
+  #meter .band2 { position: absolute; left: -2px; right: -2px; height: 8%; bottom: 60%; border-top: 2px dashed #7cc6ff; border-bottom: 2px dashed #7cc6ff; z-index: 2; }
+  #meter .needle-wrap { position: relative; width: 90px; height: 12px; border-radius: 6px; background: rgba(8,12,26,0.75); border: 1px solid rgba(255,255,255,0.25); }
+  #meter .needle-wrap::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: #5dffa8; }
+  #meter .needle { position: absolute; top: 1px; width: 8px; height: 8px; margin-left: -4px; left: 50%; border-radius: 50%; background: var(--gold); }
+  #meter .mlbl { font-size: 10px; letter-spacing: 0.15em; font-weight: 800; color: #9fb0d8; }
+
+  /* call-outs */
+  #callouts { position: absolute; left: 0; right: 0; top: 22%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+  .callout { font-weight: 900; font-style: italic; font-size: clamp(38px, 9vw, 92px); letter-spacing: 0.02em; line-height: 1; color: #fff; text-transform: uppercase;
+    -webkit-text-stroke: 2px rgba(0,0,0,0.35); text-shadow: 0 6px 0 rgba(0,0,0,0.25), 0 0 30px rgba(255,140,40,0.8); animation: pop 1.3s cubic-bezier(.2,1.4,.3,1) forwards; }
+  .callout.small { font-size: clamp(22px, 5vw, 40px); text-shadow: 0 4px 0 rgba(0,0,0,0.3), 0 0 18px rgba(80,170,255,0.7); }
+  .callout.gold { color: var(--gold); }
+  .callout.fire { color: #ffcf6e; text-shadow: 0 0 22px #ff5a10, 0 0 50px #ff2a00; }
+  .callout.red { color: #ff6b6b; text-shadow: 0 0 20px rgba(255,40,40,0.8); }
+  .callout.blue { color: #8fd3ff; }
+  @keyframes pop { 0% { transform: scale(0.3) rotate(-6deg); opacity: 0; } 15% { transform: scale(1.12) rotate(-3deg); opacity: 1; } 30% { transform: scale(1) rotate(-3deg); } 80% { opacity: 1; } 100% { transform: scale(1.04) translateY(-30px) rotate(-3deg); opacity: 0; } }
+  #popups { position: absolute; inset: 0; pointer-events: none; }
+  .popup { position: absolute; font-weight: 900; font-size: 30px; color: var(--gold); text-shadow: 0 3px 8px rgba(0,0,0,0.7); animation: rise 1s ease-out forwards; transform: translate(-50%, -50%); }
+  @keyframes rise { to { margin-top: -70px; opacity: 0; } }
+
+  /* replay letterbox */
+  #letterbox .top, #letterbox .bot { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
+  #letterbox .top { top: 0; } #letterbox .bot { bottom: 0; }
+  #letterbox .tag { position: absolute; top: calc(11vh + 14px); left: 20px; font-weight: 900; font-style: italic; letter-spacing: 0.2em; color: #ff3b3b; font-size: 18px; animation: blink 0.8s infinite alternate; }
+  #letterbox .skip { position: absolute; bottom: calc(11vh + 14px); right: 20px; font-size: 12px; color: #aab; font-weight: 700; }
+  @keyframes blink { to { opacity: 0.35; } }
+
+  /* ---------- screens ---------- */
+  .screen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; background: radial-gradient(ellipse at 50% 30%, rgba(5,8,20,0.35), rgba(3,5,12,0.82)); }
+  .screen.clear { background: rgba(3,5,12,0.55); }
+  .card { width: min(880px, 100%); background: linear-gradient(180deg, rgba(20,35,74,0.88), rgba(8,13,30,0.94)); border: 1px solid rgba(255,255,255,0.14); border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,0.55); margin: auto; }
+  .card.narrow { width: min(460px, 100%); text-align: center; }
+  .back-link { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; padding: 9px 14px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); color: var(--cream); text-decoration: none; font-weight: 800; font-size: 14px; z-index: 5; }
+  .back-link:hover { border-color: var(--gold); }
+  .logo { text-align: center; margin: 4px 0 14px; }
+  .logo h1 { margin: 0; font-size: clamp(40px, 8vw, 74px); font-weight: 900; font-style: italic; letter-spacing: -0.01em; line-height: 0.95;
+    background: linear-gradient(180deg, #fff 10%, #ffd08a 55%, #f26a1b 90%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 rgba(0,0,0,0.35)); }
+  .logo p { margin: 6px 0 0; color: #b8c4e6; font-weight: 600; }
+  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .mode { text-align: left; padding: 14px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); transition: transform 0.12s, border-color 0.12s, background 0.12s; }
+  .mode:hover, .mode:focus-visible { transform: translateY(-2px); border-color: var(--orange); background: rgba(242,106,27,0.12); outline: none; }
+  .mode b { display: block; font-size: 17px; font-weight: 900; margin-bottom: 4px; }
+  .mode span { font-size: 12.5px; color: #b8c4e6; line-height: 1.35; display: block; }
+  .mode .tag { display: inline-block; margin-top: 8px; font-size: 10px; font-weight: 900; letter-spacing: 0.12em; padding: 3px 7px; border-radius: 6px; background: rgba(255,178,46,0.16); color: var(--gold); }
+  .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 14px; }
+  .seg { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.18); }
+  .seg button { background: transparent; border: 0; padding: 9px 14px; font-weight: 800; font-size: 13px; color: #b8c4e6; }
+  .seg button.on { background: var(--orange); color: #fff; }
+  .best { font-weight: 800; color: var(--gold); }
+  .controls { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; font-size: 12.5px; color: #c5cfe9; }
+  .controls div { background: rgba(0,0,0,0.22); border-radius: 10px; padding: 9px 11px; line-height: 1.45; }
+  .controls b { color: #fff; }
+  kbd { font-family: var(--font); font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2); }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 12px; border: 0; font-weight: 900; font-size: 16px; background: var(--orange); color: #fff; box-shadow: 0 6px 0 #a8410a; transition: transform 0.08s; margin: 5px; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #a8410a; }
+  .btn.ghost { background: rgba(255,255,255,0.1); box-shadow: 0 6px 0 rgba(0,0,0,0.35); }
+  h2 { margin: 0 0 6px; font-size: 28px; font-weight: 900; font-style: italic; }
+  .players { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+  .prow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,0.06); }
+  .pname { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; }
+  table.stats { width: 100%; border-collapse: collapse; margin: 12px 0; font-variant-numeric: tabular-nums; }
+  table.stats th, table.stats td { padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; font-size: 14px; }
+  table.stats th { font-size: 10.5px; letter-spacing: 0.1em; color: #9fb0d8; text-transform: uppercase; }
+  table.stats td:first-child, table.stats th:first-child { text-align: left; }
+  table.stats tr.win td { color: var(--gold); font-weight: 800; }
+  .stat-big { font-size: 64px; font-weight: 900; font-style: italic; color: var(--gold); line-height: 1; margin: 6px 0; }
+  .newbest { display: inline-block; padding: 4px 10px; border-radius: 8px; background: #2fbf71; color: #fff; font-weight: 900; font-size: 13px; letter-spacing: 0.08em; animation: pulse 0.6s infinite alternate; }
+  .muted-note { color: #93a0c4; font-size: 13px; }
+
+  /* H-O-R-S-E shot picker */
+  #pick { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(640px, 96vw); background: linear-gradient(180deg, rgba(20,35,74,0.92), rgba(8,13,30,0.95)); border: 1px solid rgba(255,255,255,0.16); border-radius: 16px; padding: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  #pick h3 { margin: 0 0 8px; font-size: 16px; font-weight: 900; }
+  .spot-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .spot-grid button, .types button { padding: 8px 4px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); font-weight: 800; font-size: 12px; }
+  .spot-grid button.on, .types button.on { background: var(--orange); border-color: var(--orange); color: #fff; }
+  .types { display: flex; gap: 6px; margin-top: 8px; }
+  .types button { flex: 1; }
+  .types button:disabled { opacity: 0.35; }
+  #pick .go { width: 100%; margin: 10px 0 0; }
+  #nogl .card { text-align: center; }
+
+  @media (max-width: 640px) {
+    .big { font-size: 26px; }
+    .panel { padding: 5px 10px 6px; }
+    #hud-clock-wrap { min-width: 96px; }
+    .lbl { font-size: 9.5px; }
+    .dot { width: 10px; height: 10px; border-width: 1.5px; }
+    .rack { padding: 5px 6px; gap: 3px; }
+    #meter { right: 10px; }
+    #meter .bar { height: 160px; width: 18px; }
+    #hud-streak { top: 84px; font-size: 16px; }
+    #shot-req { top: 84px; font-size: 12px; }
+    #hint { bottom: calc(150px + env(safe-area-inset-bottom)); font-size: 13px; }
+    #shot-req { white-space: normal; text-align: center; width: max-content; max-width: 92vw; }
+    .card { padding: 16px; }
+    #scr-menu .card, #scr-setup .card { margin-top: 52px; }
+    .mode { padding: 11px; }
+    .mode span { font-size: 12px; }
+    .spot-grid button, .types button { font-size: 11px; padding: 7px 2px; }
+  }
+  @media (hover: none) { .kbd-only { display: none !important; } }
+  @media (hover: hover) { .touch-only { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c" tabindex="0" aria-label="Buzzer Beater game view"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="panel" id="hud-left"><div class="lbl" id="hud-player">Score</div><div class="big" id="hud-score">0</div><div class="sub" id="hud-sub"></div></div>
+      <div class="panel" id="hud-clock-wrap"><div class="lbl" id="hud-mode">Three-Point Contest</div><div class="big" id="hud-clock">60.0</div></div>
+      <div class="hud-btns">
+        <button class="icon-btn" id="btn-mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path id="mute-path" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+        <button class="icon-btn" id="btn-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+      </div>
+    </div>
+    <div id="hud-streak"></div>
+    <div id="shot-req" class="hidden"></div>
+    <div id="hud-bottom"></div>
+    <div id="hint"></div>
+    <div id="meter" style="opacity:0">
+      <div class="mlbl">POWER</div>
+      <div class="bar"><div class="band2 hidden"></div><div class="band"></div><div class="fill"></div></div>
+      <div class="needle-wrap kbd-only"><div class="needle"></div></div>
+      <div class="mlbl" id="aim-lbl"></div>
+    </div>
+  </div>
+  <div id="callouts"></div>
+  <div id="popups"></div>
+  <div id="letterbox" class="hidden"><div class="top"></div><div class="bot"></div><div class="tag">● REPLAY</div><div class="skip">Tap / Space to skip</div></div>
+
+  <!-- Main menu -->
+  <div id="scr-menu" class="screen">
+    <a class="back-link" href="../../">← Arcade</a>
+    <div class="card">
+      <div class="logo"><h1>BUZZER BEATER</h1><p>Flick it. Swish it. Beat the horn.</p></div>
+      <div class="modes">
+        <button class="mode" data-mode="three"><b>Three-Point Contest</b><span>5 racks around the arc · 25 balls · 60 seconds. Last ball of every rack is a 2-point money ball.</span><span class="tag" id="best-three">BEST —</span></button>
+        <button class="mode" data-mode="arcade"><b>Arcade</b><span>The hoop starts moving as your streak grows. Makes add time; get hot for the fire-ball multiplier.</span><span class="tag" id="best-arcade">BEST —</span></button>
+        <button class="mode" data-mode="world"><b>Around the World</b><span>Sink it from all 7 spots around the key to advance. Fewest shots wins.</span><span class="tag" id="best-world">BEST —</span></button>
+        <button class="mode" data-mode="party3"><b>Shootout Party</b><span>2–4 players take hot-seat turns at the full Three-Point Contest.</span><span class="tag">2–4 PLAYERS</span></button>
+        <button class="mode" data-mode="horse"><b>H-O-R-S-E</b><span>Leader picks the spot and shot type — bank only, swish only. Miss a match, take a letter.</span><span class="tag">2–4 PLAYERS</span></button>
+      </div>
+      <div class="row">
+        <div><span class="lbl">Difficulty&nbsp;</span>
+          <div class="seg" id="diff"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="pro">Pro</button></div>
+        </div>
+        <div class="muted-note" id="diff-note">Arc guide + power window</div>
+      </div>
+      <div class="controls">
+        <div><b>Mouse / touch:</b> press and <b>flick upward</b>. Longer flick = more power, angle of the flick = aim. Hit the green window on the power bar.</div>
+        <div class="kbd-only"><b>Keyboard:</b> hold <kbd>Space</kbd> and release in the green window; the dot below must be centred. <kbd>←</kbd><kbd>→</kbd> nudge aim (for bank shots). <kbd>Esc</kbd> pause · <kbd>M</kbd> mute.</div>
+        <div><b>Tips:</b> aim a little off-centre from the wings to bank it off the glass. Swishes and streaks earn bonuses; the crowd notices.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Party setup -->
+  <div id="scr-setup" class="screen hidden">
+    <a class="back-link" href="../../">← Arcade</a>
+    <div class="card narrow">
+      <h2 id="setup-title">Players</h2>
+      <div class="muted-note" id="setup-note">Pass the device between turns.</div>
+      <div class="seg" id="pcount" style="margin-top:12px"><button data-n="2">2 Players</button><button data-n="3">3 Players</button><button data-n="4">4 Players</button></div>
+      <div class="players" id="plist"></div>
+      <button class="btn" id="setup-go">Tip off</button><button class="btn ghost" id="setup-back">Back</button>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="scr-pause" class="screen clear hidden">
+    <a class="back-link" href="../../">← Arcade</a>
+    <div class="card narrow">
+      <h2>Timeout</h2>
+      <p class="muted-note">The clock is stopped.</p>
+      <button class="btn" id="p-resume">Resume</button>
+      <button class="btn ghost" id="p-restart">Restart</button>
+      <button class="btn ghost" id="p-menu">Main menu</button>
+    </div>
+  </div>
+
+  <!-- Hot-seat interstitial -->
+  <div id="scr-inter" class="screen clear hidden">
+    <div class="card narrow">
+      <div class="lbl" id="inter-sub">Next up</div>
+      <h2 id="inter-title" style="font-size:44px">Player 2</h2>
+      <div id="inter-body" class="muted-note"></div>
+      <button class="btn" id="inter-go">I'm ready</button>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="scr-results" class="screen clear hidden">
+    <div class="card narrow" style="width:min(560px,100%)">
+      <div class="lbl" id="res-mode">Three-Point Contest</div>
+      <h2 id="res-title">Final</h2>
+      <div class="stat-big" id="res-big">0</div>
+      <div id="res-badge"></div>
+      <table class="stats" id="res-table"></table>
+      <button class="btn" id="res-again">Play again</button>
+      <button class="btn ghost" id="res-menu">Main menu</button>
+    </div>
+  </div>
+
+  <!-- H-O-R-S-E picker -->
+  <div id="pick" class="hidden">
+    <h3 id="pick-title">P1 — set the shot</h3>
+    <div class="spot-grid" id="pick-spots"></div>
+    <div class="types" id="pick-types"><button data-t="any">Any make</button><button data-t="swish">Swish only</button><button data-t="bank">Bank only</button></div>
+    <button class="btn go" id="pick-go">Set this shot</button>
+  </div>
+
+  <div id="nogl" class="screen hidden">
+    <a class="back-link" href="../../">← Arcade</a>
+    <div class="card narrow"><h2>WebGL unavailable</h2><p class="muted-note">Buzzer Beater needs WebGL to draw the arena. Try a different browser or enable hardware acceleration, then reload.</p></div>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

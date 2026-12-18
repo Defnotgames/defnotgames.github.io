@@ -1,0 +1,10 @@
+{
+  "id": "neon-drift",
+  "name": "Neon Drift",
+  "tagline": "Synthwave street racing: drift, boost and chase your ghost lap.",
+  "players": "1–2",
+  "modes": ["Grand Prix vs 5 AI (3 difficulties)", "Time Trial with ghost", "Local 2P split-screen"],
+  "controls": "WASD/arrows drive · Space drift · Shift boost · P2: arrows, Enter boost, R-Shift drift",
+  "bestUnit": "ms",
+  "bestHigherIsBetter": false
+}

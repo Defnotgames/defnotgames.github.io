@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Putt Planet — DefNotGames</title>
+<meta name="description" content="Nine hand-built mini-golf holes on floating islands. Solo or 2–4 player hot-seat.">
+<style>
+  :root { --ink: #fffaf0; --panel: rgba(18, 32, 44, 0.78); --accent: #ffd34d; --coral: #ff6a3d; --teal: #2fd3c0; --good: #6fe08a; --bad: #ff7a6b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1b26; color: var(--ink);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hidden { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  .btn { background: linear-gradient(180deg, #ffe27a, #ffc533); color: #3a2400; font-weight: 800; padding: 13px 22px; border-radius: 14px;
+    box-shadow: 0 4px 0 #c9901a, 0 8px 18px rgba(0,0,0,.3); letter-spacing: .02em; transition: transform .08s, box-shadow .08s; font-size: 17px; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #c9901a, 0 4px 10px rgba(0,0,0,.3); }
+  .btn.alt { background: linear-gradient(180deg, #5fe3d3, #22b9a8); color: #03312b; box-shadow: 0 4px 0 #168a7d, 0 8px 18px rgba(0,0,0,.3); }
+  .btn.ghost { background: rgba(255,255,255,.12); color: var(--ink); box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
+  .arcade { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); color: var(--ink); text-decoration: none;
+    background: rgba(0,0,0,.35); padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; backdrop-filter: blur(6px); z-index: 5; }
+  .arcade:hover { background: rgba(0,0,0,.55); }
+  .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  .screen.dim { background: rgba(6, 16, 24, 0.45); backdrop-filter: blur(3px); }
+  .panel { background: var(--panel); border-radius: 22px; padding: 26px 26px 22px; max-width: 520px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.4);
+    border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); text-align: center; max-height: calc(100% - 20px); overflow: auto; }
+  .panel h2 { margin: 0 0 14px; font-size: 26px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  /* menu */
+  #menu { flex-direction: column; justify-content: flex-start; padding-top: max(9vh, 64px); }
+  .logo { font-size: clamp(48px, 10vw, 92px); font-weight: 900; line-height: .9; letter-spacing: -.02em; text-align: center;
+    color: #fff; text-shadow: 0 4px 0 #2a8d7f, 0 8px 0 #1c5f56, 0 14px 30px rgba(0,0,0,.45); transform: rotate(-3deg); }
+  .logo span { color: var(--accent); text-shadow: 0 4px 0 #c9781a, 0 8px 0 #8a4f0f, 0 14px 30px rgba(0,0,0,.45); }
+  .logo .ball { display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #e9ece8 55%, #b9c0bd);
+    vertical-align: .05em; margin: 0 .02em; box-shadow: 0 4px 0 #8b9592, 0 10px 20px rgba(0,0,0,.4); }
+  .tagline { margin: 22px 0 22px; font-size: 18px; font-weight: 600; text-shadow: 0 2px 8px rgba(0,0,0,.6); text-align: center; }
+  .menuCard { width: min(420px, 100%); }
+  #bestLine { margin-top: 14px; font-size: 14px; opacity: .85; }
+  .menuFoot { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 13px; opacity: .8; text-shadow: 0 1px 4px #000; padding: 0 16px; }
+  .iconbtn { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.38); backdrop-filter: blur(6px); font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
+  .iconbtn:hover { background: rgba(0,0,0,.55); }
+  #btnMuteMenu { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
+  .controls { text-align: left; font-size: 15px; line-height: 1.55; margin: 4px 0 6px; }
+  .controls b { color: var(--accent); }
+  .controls li { margin-bottom: 4px; }
+  body.touch .kb { display: none; } body:not(.touch) .tc { display: none; }
+
+  /* setup */
+  #countBtns button { padding: 10px 16px; border-radius: 12px; background: rgba(255,255,255,.1); font-weight: 700; }
+  #countBtns button.on { background: var(--accent); color: #3a2400; }
+  #nameList { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .pl { display: flex; align-items: center; gap: 12px; }
+  .pl input { flex: 1; font: inherit; font-size: 17px; padding: 11px 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.18); background: rgba(0,0,0,.3); color: #fff; -webkit-user-select: text; user-select: text; }
+  .pl input:focus { outline: none; border-color: var(--accent); }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.4); vertical-align: -1px; }
+  .dot.big { width: 26px; height: 26px; margin: 0; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #hud > * { pointer-events: auto; }
+  #holeCard { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); background: var(--panel); border-radius: 16px; padding: 10px 16px 10px; backdrop-filter: blur(8px); min-width: 150px; pointer-events: none; }
+  .hnum { font-size: 12px; letter-spacing: .14em; opacity: .75; font-weight: 700; }
+  .hnum b { font-size: 15px; color: var(--accent); }
+  #hName { font-size: 19px; font-weight: 800; margin: 1px 0; }
+  .hpar { font-size: 13px; opacity: .85; font-weight: 700; }
+  #playerCard { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: var(--panel); border-radius: 999px; padding: 8px 18px; backdrop-filter: blur(8px);
+    display: flex; gap: 14px; align-items: center; font-weight: 700; white-space: nowrap; pointer-events: none; }
+  #playerCard .strokes b { color: var(--accent); font-size: 20px; }
+  #pTotal { opacity: .75; font-size: 13px; }
+  #topBtns { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+  #power { position: absolute; bottom: max(26px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(360px, 70vw); height: 22px; border-radius: 12px;
+    background: rgba(0,0,0,.45); overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.35); pointer-events: none; }
+  #powerFill { height: 100%; width: 0; border-radius: 12px; }
+  #powerTxt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; text-shadow: 0 1px 3px #000; }
+  #hint { position: absolute; top: max(70px, calc(env(safe-area-inset-top) + 60px)); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.45); padding: 9px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; animation: bob 2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translate(-50%, 4px); } }
+  #btnStuck { position: absolute; bottom: max(70px, calc(env(safe-area-inset-bottom) + 56px)); left: 50%; transform: translateX(-50%); }
+  #skip { position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); right: 20px; background: rgba(0,0,0,.45); padding: 9px 16px; border-radius: 999px; font-size: 14px; z-index: 15; cursor: pointer; }
+  #introTitle { position: fixed; left: 0; right: 0; top: 24%; text-align: center; z-index: 12; pointer-events: none; animation: introIn .7s ease-out; text-shadow: 0 3px 12px rgba(0,0,0,.55); }
+  #introTitle .hn { font-size: 16px; letter-spacing: .3em; font-weight: 800; text-transform: uppercase; color: var(--accent); }
+  #introTitle .nm { font-size: clamp(36px, 7vw, 64px); font-weight: 900; }
+  #introTitle .pr { font-size: 18px; font-weight: 700; opacity: .9; }
+  @keyframes introIn { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+
+  #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 14; pointer-events: none; opacity: 0; transform: scale(.7); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.6, .4, 1); }
+  #banner.show { opacity: 1; transform: scale(1); }
+  #banner .big { font-size: clamp(36px, 8vw, 72px); font-weight: 900; color: #fff; text-shadow: 0 4px 0 #2a8d7f, 0 10px 24px rgba(0,0,0,.45); }
+  #banner .sub { font-size: 18px; font-weight: 700; margin-top: 4px; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+  #banner.ace .big { color: var(--accent); text-shadow: 0 4px 0 #c9781a, 0 10px 30px rgba(0,0,0,.5); animation: wig .5s ease-in-out 3; }
+  #banner.good .big { color: #a6ffb5; }
+  #banner.warn .big { color: #ffb0a6; text-shadow: 0 4px 0 #a83a2e, 0 10px 24px rgba(0,0,0,.45); }
+  #banner.small .big { font-size: clamp(26px, 5vw, 42px); }
+  @keyframes wig { 25% { transform: rotate(-4deg) scale(1.06); } 75% { transform: rotate(4deg) scale(1.06); } }
+
+  /* scorecard */
+  .sc-wrap { overflow-x: auto; }
+  table { border-collapse: separate; border-spacing: 3px; margin: 0 auto; font-size: 14px; }
+  th, td { padding: 6px 7px; text-align: center; border-radius: 7px; min-width: 28px; }
+  th { opacity: .7; font-size: 12px; }
+  td { background: rgba(255,255,255,.07); font-weight: 700; }
+  td.nm, th.nm { text-align: left; background: none; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+  tr.par td { background: rgba(255,255,255,.03); opacity: .75; font-weight: 600; }
+  td.under { background: rgba(111,224,138,.3); } td.over { background: rgba(255,122,107,.25); } td.ace { background: var(--accent); color: #3a2400; }
+  td.cur { box-shadow: inset 0 0 0 2px var(--accent); }
+  td.tot { background: rgba(255,211,77,.18); } td.tot small { display: block; font-size: 10px; opacity: .8; }
+
+  .herow, .resrow { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(255,255,255,.07); border-radius: 12px; margin-bottom: 8px; text-align: left; }
+  .herow .nm, .resrow .nm { flex: 1; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .herow .lbl { opacity: .8; font-size: 14px; }
+  .herow .sc, .resrow .sc { font-size: 22px; font-weight: 900; color: var(--accent); min-width: 28px; text-align: right; }
+  .herow .tt { font-size: 13px; opacity: .7; min-width: 64px; text-align: right; }
+  .resrow.win { background: rgba(255,211,77,.2); box-shadow: inset 0 0 0 2px rgba(255,211,77,.5); }
+  .resrow .rk { width: 26px; text-align: center; font-weight: 800; }
+  .resrow .rel { opacity: .8; min-width: 34px; text-align: right; }
+  #resBest { margin: 8px 0 14px; font-weight: 700; opacity: .9; }
+  #resBest.nb { color: var(--accent); font-size: 18px; }
+  #resCard { margin-top: 10px; }
+  #turnName { font-size: 40px; font-weight: 900; margin: 6px 0; }
+  #nogl { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+
+  @media (max-width: 640px) {
+    #holeCard { padding: 7px 12px; min-width: 0; }
+    #hName { font-size: 15px; }
+    #playerCard { top: auto; bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px)); gap: 10px; padding: 6px 14px; font-size: 14px; }
+    #pTotal { display: none; }
+    #hint { top: max(98px, calc(env(safe-area-inset-top) + 88px)); font-size: 12px; white-space: normal; width: 86vw; text-align: center; }
+    .panel { padding: 20px 16px 16px; }
+    table { font-size: 12px; } th, td { padding: 4px 3px; min-width: 20px; }
+    #btnStuck { bottom: 110px; }
+    .tagline { font-size: 15px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "../../vendor/three/build/three.module.js",
+  "three/addons/": "../../vendor/three/addons/",
+  "cannon-es": "../../vendor/cannon-es.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="holeCard"><div class="hnum">HOLE <b id="hNum">1</b> / 9</div><div id="hName">—</div><div class="hpar">PAR <b id="hPar">3</b></div></div>
+  <div id="playerCard"><span><span class="dot" id="pDot"></span><span id="pName">You</span></span><span class="strokes">Strokes <b id="pStrokes">0</b></span><span id="pTotal"></span></div>
+  <div id="topBtns">
+    <button class="iconbtn" id="btnCard" title="Scorecard (Tab)">▦</button>
+    <button class="iconbtn" id="btnMute" title="Sound">🔊</button>
+    <button class="iconbtn" id="btnPause" title="Pause (Esc)">❚❚</button>
+  </div>
+  <div id="power" class="hidden"><div id="powerFill"></div><span id="powerTxt"></span></div>
+  <div id="hint" class="hidden"><span class="kb">Drag back from the ball to putt · drag elsewhere to look · ←→ ↑↓ + Space</span><span class="tc">Drag back from the ball to putt · drag elsewhere to look</span></div>
+  <button id="btnStuck" class="btn alt hidden">Ball stuck? Free reset</button>
+</div>
+<div id="skip" class="hidden">Tap to skip ▸</div>
+<div id="introTitle" class="hidden"></div>
+<div id="banner"></div>
+
+<div id="menu" class="screen">
+  <a class="arcade" href="../../">← Arcade</a>
+  <button class="iconbtn" id="btnMuteMenu" title="Sound">🔊</button>
+  <div class="logo">Putt<br><span>Plan<i class="ball"></i>t</span></div>
+  <div class="tagline">Nine hand-built mini-golf holes on floating islands</div>
+  <div class="panel menuCard">
+    <div class="stack" style="margin-top:0">
+      <button class="btn" id="btnSolo">⛳ Solo Round</button>
+      <button class="btn alt" id="btnHot">👥 Hot-Seat · 2–4 players</button>
+      <button class="btn ghost" id="btnHow">How to play</button>
+    </div>
+    <div id="bestLine"></div>
+  </div>
+  <div class="menuFoot">9 holes · par 27 · loops, jumps, windmills, pipes &amp; a lighthouse</div>
+</div>
+
+<div id="howto" class="screen dim hidden">
+  <div class="panel">
+    <h2>How to play</h2>
+    <ul class="controls">
+      <li><b>Putt:</b> press on the ball and drag <i>back</i> — the arrow shows direction, the bar shows power. Release to putt.</li>
+      <li class="tc"><b>Look around:</b> drag anywhere else · pinch to zoom.</li>
+      <li class="kb"><b>Look around:</b> drag empty space (or right-drag) · scroll to zoom · A/D rotate.</li>
+      <li class="kb"><b>Keyboard:</b> ←/→ aim, ↑/↓ power, Space putt.</li>
+      <li><b>Water</b> costs a stroke and returns the ball. <b>Sand</b> slows it down. Max <b>8 strokes</b> per hole.</li>
+      <li><b>Tab / ▦</b> scorecard · <b>Esc</b> pause · <b>R</b> restart hole (solo).</li>
+      <li>Hot-seat: pass the device — each player plays the hole in turn, best score tees off first.</li>
+    </ul>
+    <div class="row" style="margin-top:14px"><button class="btn" id="btnHowBack">Got it</button></div>
+  </div>
+</div>
+
+<div id="setup" class="screen dim hidden">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="panel">
+    <h2>Hot-Seat Setup</h2>
+    <div class="row" id="countBtns"></div>
+    <div id="nameList"></div>
+    <div class="row" style="margin-top:18px"><button class="btn ghost" id="btnSetupBack">Back</button><button class="btn" id="btnSetupGo">Tee off ▸</button></div>
+  </div>
+</div>
+
+<div id="pause" class="screen dim hidden" style="z-index:25">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="panel" style="max-width:360px">
+    <h2>Paused</h2>
+    <div class="stack">
+      <button class="btn" id="btnResume">Resume</button>
+      <button class="btn alt" id="btnRestart">Restart hole</button>
+      <button class="btn ghost" id="btnPauseCard">Scorecard</button>
+      <button class="btn ghost" id="btnQuit">Quit to menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="scorecard" class="screen dim hidden" style="z-index:30">
+  <div class="panel" style="max-width:640px">
+    <h2>Scorecard</h2>
+    <div class="sc-wrap" id="scTable"></div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="btnCardClose">Close</button></div>
+  </div>
+</div>
+
+<div id="holeEnd" class="screen hidden">
+  <div class="panel" style="max-width:440px">
+    <h2 id="heTitle">Hole</h2>
+    <div id="heRows"></div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" id="btnHeCard">Scorecard</button><button class="btn" id="btnNext">Next hole ▸</button></div>
+  </div>
+</div>
+
+<div id="turn" class="screen dim hidden">
+  <div class="panel" style="max-width:380px">
+    <div style="opacity:.8;font-weight:700">Pass the device to</div>
+    <div id="turnName">Player</div>
+    <div id="turnInfo" style="opacity:.8"></div>
+    <div class="row" style="margin-top:18px"><button class="btn" id="btnReady">I'm ready ▸</button></div>
+  </div>
+</div>
+
+<div id="results" class="screen dim hidden">
+  <a class="arcade" href="../../">← Arcade</a>
+  <div class="panel" style="max-width:640px">
+    <h2 id="resTitle">Round complete!</h2>
+    <div id="resRows"></div>
+    <div id="resBest"></div>
+    <div class="sc-wrap" id="resCard"></div>
+    <div class="row" style="margin-top:16px"><button class="btn ghost" id="btnMenu">Main menu</button><button class="btn" id="btnAgain">Play again</button></div>
+  </div>
+</div>
+
+<div id="nogl" class="hidden">
+  <div class="panel">
+    <h2>WebGL isn't available</h2>
+    <p>Putt Planet needs a browser with WebGL enabled. Try updating your browser or turning on hardware acceleration.</p>
+    <a class="btn" href="../../" style="text-decoration:none;display:inline-block">← Back to the Arcade</a>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
