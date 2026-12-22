@@ -395,7 +395,7 @@ export function buildWorld(track, th, renderer) {
     const [title, sub] = BILLBOARDS[(bbi + (theme === 'sunset' ? 3 : 0)) % BILLBOARDS.length];
     const c1 = bbi % 2 ? th.neonCss[0] : th.neonCss[1], c2 = bbi % 2 ? th.neonCss[1] : th.neonCss[0];
     const t = keep(TX.billboardTexture(title, sub, c1, c2, theme));
-    const faceMat = keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 1.25, roughness: 0.5 }));
+    const faceMat = keep(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.85, roughness: 0.5 }));
     const rimMat = bbi % 2 ? stripA : stripB;
     const bb = new THREE.Group();
     frame(track, fi, side * (W + 9), side, false).decompose(bb.position, bb.quaternion, bb.scale);

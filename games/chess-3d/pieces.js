@@ -1,6 +1,7 @@
 // Grandmaster 3D — procedural Staunton chess pieces.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Clay } from '../shared/sculpt.js';
 
 const SEG = 56;
 
@@ -152,67 +153,37 @@ function knightGeo() {
   ];
   const base = lathe(smoothProfile(pts, 2));
 
-  // Side silhouette of the horse (faces +x), y up.
-  const s = new THREE.Shape();
-  s.moveTo(-0.22, 0.2);
-  s.lineTo(0.2, 0.2);
-  s.bezierCurveTo(0.26, 0.3, 0.24, 0.42, 0.17, 0.5);      // chest
-  s.bezierCurveTo(0.12, 0.55, 0.13, 0.6, 0.2, 0.62);       // throat to jaw
-  s.bezierCurveTo(0.28, 0.63, 0.35, 0.64, 0.39, 0.68);     // under the jaw to chin
-  s.bezierCurveTo(0.43, 0.71, 0.42, 0.77, 0.38, 0.79);     // muzzle tip / nose
-  s.bezierCurveTo(0.31, 0.83, 0.24, 0.88, 0.17, 0.95);     // bridge of the nose to forehead
-  s.bezierCurveTo(0.14, 0.99, 0.13, 1.03, 0.12, 1.07);     // forehead to ear
-  s.lineTo(0.085, 1.13);                                   // ear tip
-  s.bezierCurveTo(0.05, 1.08, 0.02, 1.04, -0.02, 1.02);    // back of ear
-  s.bezierCurveTo(-0.12, 0.98, -0.2, 0.86, -0.24, 0.72);   // poll and crest of the neck
-  s.bezierCurveTo(-0.28, 0.58, -0.29, 0.4, -0.22, 0.2);    // back of neck down
-  const head = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.045, bevelSegments: 5, curveSegments: 18 });
-  head.translate(0, 0, -0.05);
-
-  // Mane: a ridged strip along the back of the neck, a little wider than the head.
-  const m = new THREE.Shape();
-  m.moveTo(-0.02, 1.0);
-  const ridge = [[-0.06, 1.01], [-0.09, 0.97], [-0.13, 0.96], [-0.16, 0.9], [-0.2, 0.88], [-0.22, 0.81], [-0.26, 0.78], [-0.26, 0.7], [-0.3, 0.66], [-0.29, 0.58], [-0.32, 0.53], [-0.3, 0.45], [-0.31, 0.38], [-0.27, 0.3]];
-  for (const [x, y] of ridge) m.lineTo(x, y);
-  m.bezierCurveTo(-0.22, 0.4, -0.2, 0.6, -0.14, 0.78);
-  m.bezierCurveTo(-0.1, 0.88, -0.06, 0.95, -0.02, 1.0);
-  const mane = new THREE.ExtrudeGeometry(m, { depth: 0.09, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.015, bevelSegments: 3 });
-  mane.translate(0, 0, -0.045);
-
-  // Cheek bulges and eyes, muzzle, nostrils — small sculpted details.
-  const parts = [base, head, mane];
-  for (const side of [-1, 1]) {
-    const cheek = new THREE.SphereGeometry(0.085, 16, 12);
-    cheek.scale(1.25, 1, 0.55);
-    cheek.translate(0.15, 0.76, side * 0.095);
-    parts.push(cheek);
-    const brow = new THREE.SphereGeometry(0.035, 12, 8);
-    brow.scale(1.3, 0.7, 0.8);
-    brow.translate(0.16, 0.9, side * 0.115);
-    parts.push(brow);
-    const nostril = new THREE.TorusGeometry(0.022, 0.008, 6, 12);
-    nostril.rotateY(Math.PI / 2 * side);
-    nostril.translate(0.38, 0.74, side * 0.09);
-    parts.push(nostril);
-  }
-  // sculpted volumes so the head reads as rounded from every angle
-  const vol = (sx, sy, sz, x, y, rz, z = 0) => { const g = new THREE.SphereGeometry(1, 24, 16); g.scale(sx, sy, sz); g.rotateZ(rz); g.translate(x, y, z); return g; };
-  parts.push(vol(0.2, 0.1, 0.13, 0.25, 0.77, -0.55));   // face, sloping down to the muzzle
-  parts.push(vol(0.13, 0.12, 0.145, 0.1, 0.9, 0));        // skull / forehead
-  parts.push(vol(0.16, 0.3, 0.16, -0.07, 0.6, 0.35));   // neck
-  parts.push(vol(0.21, 0.17, 0.19, 0.03, 0.37, 0));       // chest
-  for (const side of [-1, 1]) {
-    const ear = new THREE.ConeGeometry(0.035, 0.12, 10);
-    ear.rotateZ(-0.25); ear.rotateX(side * 0.25);
-    ear.translate(0.07, 1.1, side * 0.055);
-    parts.push(ear);
-  }
-  const muzzle = new THREE.SphereGeometry(0.085, 16, 12);
-  muzzle.scale(1.05, 0.85, 1.05);
-  muzzle.translate(0.355, 0.72, 0);
-  parts.push(muzzle);
-  const g = merge(parts);
-  return g;
+  // The horse is sculpted as one blended form (faces +x), then sits on the turned base.
+  const c = new Clay(), flat = [1, 1, 0.8];
+  c.cone([-0.01, 0.26, 0], [-0.075, 0.48, 0], 0.2, 0.165, 0.05, 1, flat)
+    .cone([-0.075, 0.48, 0], [-0.08, 0.72, 0], 0.165, 0.128, 0.08, 1, flat)
+    .cone([-0.08, 0.72, 0], [0.0, 0.92, 0], 0.128, 0.098, 0.08, 1, flat)
+    .ball([0.075, 0.4, 0], [0.145, 0.16, 0.135], 0.08)              // chest
+    .cone([0.03, 0.915, 0], [0.2, 0.78, 0], 0.098, 0.07, 0.06, 1, [1, 1, 0.92]) // skull to bridge
+    .cone([0.2, 0.78, 0], [0.325, 0.665, 0], 0.068, 0.056, 0.05)     // bridge to muzzle
+    .ball([0.325, 0.66, 0], [0.07, 0.062, 0.068], 0.04)              // nose
+    .ball([0.285, 0.6, 0], [0.056, 0.036, 0.046], 0.035);            // chin
+  c.pair(2, (s, m) => {
+    c.ball(m([0.1, 0.795, 0.05]), [0.1, 0.092, 0.058], 0.045)        // cheek
+      .cone(m([0.1, 0.92, 0.07]), m([0.185, 0.865, 0.066]), 0.02, 0.015, 0.03) // brow
+      .cone(m([0.2, 0.8, 0.055]), m([0.3, 0.71, 0.048]), 0.016, 0.012, 0.03)   // facial crest
+      .ball(m([0.15, 0.868, 0.095]), [0.034, 0.024, 0.022], 0.02, -1)  // eye socket
+      .ball(m([0.148, 0.866, 0.077]), [0.024, 0.02, 0.017], 0.004)     // eyeball
+      .ball(m([0.355, 0.682, 0.055]), [0.018, 0.013, 0.02], 0.014, -1) // nostril
+      .cone(m([0.36, 0.622, 0.062]), m([0.245, 0.655, 0.075]), 0.008, 0.01, 0.012, -1) // mouth
+      .cone(m([-0.005, 0.99, 0.05]), m([0.012, 1.1, 0.062]), 0.034, 0.009, 0.025) // ear
+      .cone(m([0.026, 1.01, 0.063]), m([0.03, 1.07, 0.07]), 0.015, 0.006, 0.01, -1);
+  });
+  // mane: overlapping locks sweeping back and down from the crest
+  const crest = [[0.035, 1.02], [-0.045, 1.0], [-0.11, 0.94], [-0.16, 0.865], [-0.195, 0.78], [-0.215, 0.69], [-0.225, 0.6], [-0.23, 0.51], [-0.225, 0.42]];
+  crest.forEach(([x, y], i) => {
+    const l = 0.095 + (i % 2) * 0.02;
+    c.cone([x, y, 0], [x - 0.035, y - l, 0], 0.04, 0.02, 0.014);
+    c.pair(2, (s, m) => c.cone(m([x + 0.02, y - 0.01, 0.03]), m([x + 0.012, y - l * 1.25, 0.082]), 0.03, 0.009, 0.012));
+  });
+  c.cone([0.05, 1.0, 0], [0.14, 0.925, 0], 0.028, 0.012, 0.012);      // forelock
+  c.clip((x, y) => 0.215 - y, 0.004);
+  return merge([base, c.mesh([-0.36, 0.19, -0.26], [0.46, 1.16, 0.26], 0.0125, 1)]);
 }
 
 export function buildPieceGeometries() {
@@ -227,8 +198,7 @@ export function buildDetailGeometries() {
   slit.rotateX(Math.PI / 2);     // lay it around the mitre
   slit.rotateZ(0.6);             // tilt it into the classic diagonal cut
   slit.translate(0, 0.9, 0);
-  const eye = new THREE.SphereGeometry(0.022, 12, 8);
-  return { slit, eye };
+  return { slit };
 }
 
 function grainTexture(base, dark, light, seed = 1) {
@@ -291,14 +261,6 @@ export class PieceFactory {
       const slit = new THREE.Mesh(this.detail.slit, white ? this.mat.ivoryDetail : this.mat.ebonyDetail);
       slit.rotation.y = Math.PI / 4;
       g.add(slit);
-    }
-    if (type === 2) {
-      for (const side of [-1, 1]) {
-        const eye = new THREE.Mesh(this.detail.eye, white ? this.mat.ivoryDetail : this.mat.ebonyDetail);
-        eye.position.set(0.175, 0.865, side * 0.122);
-        eye.scale.set(1.2, 0.8, 0.5);
-        g.add(eye);
-      }
     }
     const baseR = { 1: 0.29, 2: 0.33, 3: 0.31, 4: 0.33, 5: 0.34, 6: 0.35 }[type];
     const felt = new THREE.Mesh(this.feltGeo, this.mat.felt);

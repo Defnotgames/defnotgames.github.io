@@ -273,10 +273,18 @@ function personGeometry() {
     g.setAttribute('aArm', new THREE.BufferAttribute(new Float32Array(n).fill(arm), 1));
     parts.push(g);
   };
-  add(new THREE.CapsuleGeometry(0.17, 0.32, 2, 7).scale(1, 1, 0.7).translate(0, 0.74, 0), 0, 0);
-  add(new THREE.SphereGeometry(0.105, 8, 6).translate(0, 1.18, 0), 1, 0);
-  add(new THREE.SphereGeometry(0.112, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.45).translate(0, 1.2, -0.01), 2, 0);
-  for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.048, 0.36, 2, 5).translate(s * 0.22, 0.82, 0), 1, s);
+  const V = (r, y) => new THREE.Vector2(r, y);
+  // torso with waist, chest and shoulders; hips and legs; neck and head; layered hair
+  add(new THREE.LatheGeometry([V(0.0, 0.5), V(0.125, 0.5), V(0.13, 0.62), V(0.15, 0.78), V(0.168, 0.92), V(0.14, 1.02), V(0.06, 1.07), V(0, 1.08)], 9).scale(1.12, 1, 0.68), 0, 0);
+  for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.068, 0.4, 2, 6).translate(s * 0.078, 0.27, 0), 3, 0);
+  add(new THREE.CylinderGeometry(0.042, 0.05, 0.1, 7, 1, true).translate(0, 1.1, 0), 1, 0);
+  add(new THREE.SphereGeometry(0.1, 10, 8).scale(0.92, 1.14, 1).translate(0, 1.225, 0.004), 1, 0);
+  add(new THREE.SphereGeometry(0.108, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(0.96, 1.1, 1.04).rotateX(-0.32).translate(0, 1.245, -0.008), 2, 0);
+  for (const s of [-1, 1]) {
+    add(new THREE.CapsuleGeometry(0.052, 0.13, 2, 6).rotateZ(s * 0.12).translate(s * 0.215, 0.9, 0), 0, s);   // sleeve
+    add(new THREE.CapsuleGeometry(0.036, 0.27, 2, 6).rotateZ(s * 0.05).translate(s * 0.24, 0.7, 0), 1, s);     // forearm
+    add(new THREE.SphereGeometry(0.046, 7, 5).translate(s * 0.25, 0.52, 0), 1, s);                             // hand
+  }
   return mergeGeometries(parts);
 }
 
@@ -304,8 +312,10 @@ if (abs(aArm) > 0.5) {
 }
 transformed.y += jw * jw * 0.22 * ex + sin(uTime * 1.4 + aPhase * 20.0) * 0.012;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
-vec3 skc = aSkin > 1.5 ? aSkinCol * 0.18 : aSkinCol;
-vColor.rgb = mix(vColor.rgb, skc, min(aSkin, 1.0));`);
+vec3 hair = mix(vec3(0.02, 0.014, 0.01), fract(aPhase * 13.7) > 0.72 ? vec3(0.42, 0.24, 0.08) : vec3(0.1, 0.05, 0.025), fract(aPhase * 5.3));
+vec3 legs = mix(vec3(0.03, 0.05, 0.11), vec3(0.09, 0.085, 0.08), step(0.5, fract(aPhase * 3.1)));
+vec3 skc = aSkin > 2.5 ? legs : aSkin > 1.5 ? hair : aSkinCol;
+vColor.rgb = mix(vColor.rgb, skc, min(aSkin, 1.0)) * (0.55 + 0.45 * smoothstep(0.1, 0.9, position.y));`);
   };
   const im = new THREE.InstancedMesh(geo, mat, n);
   im.frustumCulled = false;
@@ -437,12 +447,12 @@ export function buildArena(scene, isMobile) {
 // ---------------------------------------------------------------------------
 export function buildLights(scene, isMobile) {
   scene.add(new THREE.HemisphereLight(0x8fa4d8, 0x2a1d12, 0.35));
-  const key = new THREE.SpotLight(0xfff3e2, 420, 60, 0.62, 0.55, 1.6);
+  const key = new THREE.SpotLight(0xfff3e2, 330, 60, 0.62, 0.55, 1.6);
   key.position.set(0, 18.5, 7); key.target.position.set(0, 0, 3.2);
   key.castShadow = true; key.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
   key.shadow.bias = -0.0002; key.shadow.normalBias = 0.02; key.shadow.radius = 3; key.shadow.camera.near = 6; key.shadow.camera.far = 30;
   scene.add(key, key.target);
-  const hoopSpot = new THREE.SpotLight(0xffffff, 150, 40, 0.22, 0.7, 1.6);
+  const hoopSpot = new THREE.SpotLight(0xffffff, 60, 40, 0.22, 0.7, 1.6);
   hoopSpot.position.set(0, 16, 4.5); hoopSpot.target.position.set(0, 3.3, -0.4);
   hoopSpot.castShadow = !isMobile; hoopSpot.shadow.mapSize.set(1024, 1024); hoopSpot.shadow.bias = -0.0003; hoopSpot.shadow.radius = 2;
   scene.add(hoopSpot, hoopSpot.target);

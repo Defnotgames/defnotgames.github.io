@@ -120,7 +120,7 @@ export const floorSand = () => cached('sand', () => {
     for (let x = 0; x <= w; x += 8) { const y = y0 + Math.sin(x / w * Math.PI * 4 + ph) * amp; x ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke();
   }
-  for (let i = 0; i < 500; i++) { // pebbles
+  for (let i = 0; i < 170; i++) { // pebbles
     const s = R() * 2.5 + 0.5;
     g.fillStyle = R() < 0.5 ? `rgba(110,80,50,${0.3 + R() * 0.4})` : `rgba(255,240,210,${0.3 + R() * 0.4})`;
     g.beginPath(); g.arc(R() * w, R() * h, s, 0, 7); g.fill();
@@ -189,6 +189,18 @@ export const sandstone = () => cached('sandstone', () => {
   for (let i = 0; i < 12; i++) { let x = R() * w, yy = R() * h; g.beginPath(); g.moveTo(x, yy); for (let k = 0; k < 5; k++) { x += (R() - 0.5) * 18; yy += R() * 12; g.lineTo(x, yy); } g.stroke(); }
   g.strokeStyle = 'rgba(70,45,20,0.5)'; g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2);
   noise(g, w, h, 22, 4);
+  return toTex(c);
+});
+
+export const stone = () => cached('stone', () => {
+  const { c, g, w, h } = cv(256);
+  g.fillStyle = '#c2bdb4'; g.fillRect(0, 0, w, h);
+  spots(g, w, h, 60, '120,112,102', 6, 46, 0.06, 0.16);
+  spots(g, w, h, 40, '255,250,240', 4, 30, 0.08, 0.2);
+  spots(g, w, h, 260, '70,62,54', 0.8, 2.6, 0.2, 0.5); // pits
+  g.strokeStyle = 'rgba(70,60,50,0.35)'; g.lineWidth = 1.2;
+  for (let i = 0; i < 9; i++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - 0.3) * 24; y += (R() - 0.5) * 18; g.lineTo(x, y); } g.stroke(); }
+  noise(g, w, h, 20, 3);
   return toTex(c);
 });
 

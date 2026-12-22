@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Clay } from '../../shared/sculpt.js';
 import { panelTexture, glowTexture, rockTexture } from './textures.js';
 import { mulberry32, fbm3 } from './util.js';
 
@@ -95,14 +96,14 @@ function thruster(color, radius, length) {
   const coneGeo = new THREE.ConeGeometry(radius, length, 16, 1, true);
   coneGeo.translate(0, length / 2, 0);
   coneGeo.rotateX(Math.PI / 2);
-  const fm = flameMat(color, 1.8);
+  const fm = flameMat(color, 1.15);
   const cone = new THREE.Mesh(coneGeo, fm);
   cone.renderOrder = 5;
   g.add(cone);
-  const inner = new THREE.Mesh(coneGeo, flameMat(0xffffff, 1.0));
+  const inner = new THREE.Mesh(coneGeo, flameMat(0xffffff, 0.7));
   inner.scale.set(0.45, 0.45, 0.55);
   g.add(inner);
-  const sp = glowSprite(color, radius * 4, 0.8);
+  const sp = glowSprite(color, radius * 4, 0.35);
   sp.position.z = 0.3;
   g.add(sp);
   g.name = 'thruster';
@@ -129,26 +130,61 @@ export function animateThrusters(list, t, throttle = 1) {
 
 // ---------- player fighter ----------
 const PLAYER_SCHEMES = [
-  { base: '#b9c0ca', accent: '#1f6bff', text: '01', glow: 0x4fb4ff, canopy: 0x0a1a38 },
-  { base: '#c4bcb0', accent: '#ff6a12', text: '02', glow: 0xffa040, canopy: 0x2a1406 },
+  { base: '#8a95a5', accent: '#1f6bff', text: '01', glow: 0x4fb4ff, canopy: 0x0a1a38 },
+  { base: '#a0917d', accent: '#ff6a12', text: '02', glow: 0xffa040, canopy: 0x2a1406 },
 ];
+let hullGeo = null;
+// Blended fuselage: nose, cockpit shoulders, intakes, engine pods and wing roots in one skin.
+function fighterHull() {
+  if (hullGeo) return hullGeo;
+  const c = new Clay(), sq = [1, 0.72, 1];
+  c.cone([0, -0.02, -2.75], [0, 0.0, -1.7], 0.045, 0.25, 0.05, 1, sq).cone([0, 0.0, -1.7], [0, 0.04, -0.4], 0.25, 0.43, 0.2, 1, sq)
+    .cone([0, 0.04, -0.4], [0, 0.06, 0.9], 0.43, 0.44, 0.2, 1, sq).cone([0, 0.06, 0.9], [0, 0.0, 1.9], 0.44, 0.27, 0.2, 1, sq)
+    .cone([0, 0.3, 0.1], [0, 0.22, 1.7], 0.16, 0.07, 0.22);
+  c.pair(0, (s, m) => c
+    .cone(m([0.7, -0.07, -0.3]), m([0.82, -0.12, 1.85]), 0.25, 0.26, 0.16, 1, [1, 0.92, 1])
+    .cone(m([0.2, -0.02, -1.75]), m([1.15, -0.1, 0.5]), 0.12, 0.5, 0.12, 1, [1, 0.2, 1])
+    .cone(m([0.9, -0.1, 0.4]), m([1.5, -0.08, 1.0]), 0.5, 0.35, 0.12, 1, [1, 0.17, 1])
+    .box(m([0.72, -0.08, -0.62]), [0.19, 0.16, 0.24], 0.06, 0.03, -1)
+    .cone(m([0.13, -0.19, -1.5]), m([0.36, -0.22, -0.2]), 0.015, 0.03, 0.03, -1));   // chine crease
+  hullGeo = c.mesh([-2.0, -0.55, -2.9], [2.0, 0.65, 2.25], 0.05);
+  const p = hullGeo.attributes.position, uv = hullGeo.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + (p.getX(i) + p.getY(i) * 0.4) * 0.3, p.getZ(i) * 0.26 + 0.5);
+  return hullGeo;
+}
+// Aerofoil wing from span fraction t0..t1. thick scales the section; c0..c1 limits the chord covered.
+function loftWing(side, t0, t1, thick = 1, c0 = 0, c1 = 1) {
+  const NS = 14, NC = 22, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= NS; i++) {
+    const t = t0 + ((t1 - t0) * i) / NS, x = 0.75 + 2.45 * t, le = -0.75 + 1.9 * t, te = 1.95 - 0.12 * t, ch = te - le;
+    const y = -0.1 + 0.2 * t, h = (0.13 * (1 - t) + 0.035) * thick;
+    for (let j = 0; j <= NC; j++) {
+      const a = (j / NC) * Math.PI * 2, u = c0 + (c1 - c0) * (0.5 - 0.5 * Math.cos(a)), up = Math.sin(a) >= 0 ? 1 : -1;
+      const prof = 1.48 * Math.sqrt(u) - 0.63 * u - 1.758 * u * u + 1.4215 * u * u * u - 0.5075 * u ** 4 + 0.012;
+      pos.push(side * x, y + up * prof * h * 1.7, le + u * ch - (c1 < 1 ? 0.015 : 0));
+      uv.push(0.5 + side * x * 0.3, 0.5 + (le + u * ch) * 0.26);
+      if (i < NS && j < NC) { const p = i * (NC + 1) + j, q = p + NC + 1; if (side > 0) idx.push(p, p + 1, q, q, p + 1, q + 1); else idx.push(p, q, p + 1, q, q + 1, p + 1); }
+    }
+  }
+  for (const [row, flip] of [[0, false], [NS, true]]) { // close both ends
+    const o = row * (NC + 1);
+    for (let j = 1; j < NC - 1; j++) { const t = [o, o + j + 1, o + j]; if (flip !== side < 0) t.reverse(); idx.push(...t); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
 export function buildPlayerShip(idx = 0) {
   const S = PLAYER_SCHEMES[idx];
-  const hull = hullMat('player' + idx, { base: S.base, accent: S.accent, dark: '#20242c', text: S.text, seed: 11 + idx, metal: 0.45, rough: 0.45 });
+  const hull = hullMat('player' + idx, { base: S.base, accent: S.accent, dark: '#20242c', text: S.text, seed: 11 + idx, metal: 0.35, rough: 0.4 });
   const trim = stdMat('trimDark', 0x262b33, 0.8, 0.3);
   const accent = stdMat('accent' + idx, new THREE.Color(S.accent), 0.5, 0.35);
   const g = new THREE.Group();
 
-  // fuselage
-  const fus = lathe([[0, 2.7], [0.1, 2.5], [0.26, 2.1], [0.4, 1.5], [0.5, 0.7], [0.55, -0.1], [0.54, -0.9], [0.48, -1.5], [0.38, -1.85], [0.3, -1.95], [0.0, -1.96]], 28);
-  fus.scale(1, 0.72, 1);
-  g.add(mesh(fus, hull));
-  // nose sensor tip
-  const tip = mesh(new THREE.ConeGeometry(0.06, 0.6, 10).rotateX(-Math.PI / 2), trim);
-  tip.position.z = -2.85; g.add(tip);
-  // intake chin
-  const chin = mesh(new RoundedBoxGeometry(0.5, 0.22, 1.4, 2, 0.08), trim);
-  chin.position.set(0, -0.36, -0.4); g.add(chin);
+  g.add(mesh(fighterHull(), hull));
+  const tip = mesh(new THREE.ConeGeometry(0.035, 0.7, 10).rotateX(-Math.PI / 2), trim);
+  tip.position.z = -2.95; g.add(tip);
   // canopy
   const can = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
   can.scale(0.33, 0.36, 1.0);
@@ -162,20 +198,11 @@ export function buildPlayerShip(idx = 0) {
   const rim = mesh(new THREE.TorusGeometry(1, 0.035, 6, 32), trim);
   rim.scale.set(0.33, 1.0, 1.0); rim.rotation.x = Math.PI / 2; rim.position.set(0, 0.21, -0.75);
   g.add(rim);
-  // spine
-  const spine = mesh(new RoundedBoxGeometry(0.28, 0.25, 1.6, 2, 0.08), hull);
-  spine.position.set(0, 0.38, 0.75); g.add(spine);
-
   // wings (swept), slight dihedral
   for (const side of [1, -1]) {
-    const pts = [[0.3, 0.7], [3.05, -0.85], [3.25, -1.3], [3.0, -1.45], [0.3, -1.7]].map(([x, f]) => [x * side, f]);
-    const w = mesh(wingGeo(pts, 0.1, 0.05), hull);
-    w.position.set(0, -0.12, 0.25);
-    w.rotation.z = side * 0.06;
-    g.add(w);
-    // wing accent strip (leading edge)
-    const strip = mesh(wingGeo([[0.6, 0.45], [3.0, -0.92], [3.05, -1.05], [0.6, 0.2]].map(([x, f]) => [x * side, f]), 0.13, 0.0), accent);
-    strip.position.copy(w.position); strip.rotation.z = w.rotation.z; g.add(strip);
+    g.add(mesh(loftWing(side, 0, 1, 1), hull));
+    g.add(mesh(loftWing(side, 0.72, 0.94, 1.12), accent));           // painted wing band
+    g.add(mesh(loftWing(side, 0.05, 0.97, 1.2, 0.0, 0.05), trim));   // dark leading edge
     // wingtip cannon
     const cannon = mesh(new THREE.CylinderGeometry(0.07, 0.11, 2.0, 10).rotateX(Math.PI / 2), trim);
     cannon.position.set(side * 3.1, 0.05, 0.7); g.add(cannon);
@@ -184,19 +211,20 @@ export function buildPlayerShip(idx = 0) {
     const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), glowMat(0x80ff9a, 3));
     muzzle.position.set(side * 3.1, 0.05, -0.32); g.add(muzzle);
     // nav light
-    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), glowMat(side > 0 ? 0x30ff60 : 0xff3030, 4));
+    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), glowMat(side > 0 ? 0x30ff60 : 0xff3030, 2));
     nav.position.set(side * 3.28, 0.06, 1.45); g.add(nav);
     // tail fin (canted)
     const fin = mesh(finGeo([[-0.3, 0], [0.9, 0], [1.15, 1.05], [0.72, 1.1]]), hull);
     fin.position.set(side * 0.42, 0.2, 0.55);
     fin.rotation.z = -side * 0.35;
     g.add(fin);
-    // nacelle
-    const nac = mesh(lathe([[0.0, 1.25], [0.2, 1.2], [0.27, 1.05], [0.3, 0.6], [0.31, -0.6], [0.28, -1.0], [0.25, -1.15], [0.22, -1.2], [0.0, -1.2]], 20), hull);
-    nac.position.set(side * 0.82, -0.12, 0.85);
-    g.add(nac);
-    const intake = mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 20), trim);
-    intake.position.set(side * 0.82, -0.12, -0.38); g.add(intake);
+    const mouth = mesh(new RoundedBoxGeometry(0.36, 0.3, 0.1, 3, 0.06), stdMat('intakeDark', 0x05070a, 0.2, 0.9));
+    mouth.position.set(side * 0.735, -0.075, -0.42); g.add(mouth);
+    for (let i = 0; i < 3; i++) { const vane = mesh(new THREE.BoxGeometry(0.012, 0.28, 0.2), trim); vane.position.set(side * (0.65 + i * 0.085), -0.075, -0.55); g.add(vane); }
+    for (let i = 0; i < 10; i++) { // petal nozzle
+      const a = (i / 10) * Math.PI * 2, pt = mesh(new RoundedBoxGeometry(0.14, 0.03, 0.34, 1, 0.01).translate(0, 0.27, 0).rotateX(0.12).rotateZ(a), trim);
+      pt.position.set(side * 0.82, -0.12, 2.02); g.add(pt);
+    }
     const nozzle = mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.25, 18, 1, true).rotateX(Math.PI / 2), trim);
     nozzle.position.set(side * 0.82, -0.12, 2.1); g.add(nozzle);
     const th = thruster(S.glow, 0.22, 1.6);

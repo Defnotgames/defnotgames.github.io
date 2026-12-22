@@ -1,6 +1,7 @@
 // Articulated, code-animated runner character
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Clay, skinWeights } from '../shared/sculpt.js';
 
 export const SKINS = [
   { id: 'dash', name: 'Dash', price: 0, desc: 'Orange hoodie, red scarf. The original.', hoodie: '#ff7a2f', trim: '#ffe0c2', pants: '#2c4777', shoes: '#f4f4f4', sole: '#e8323c', skin: '#e2a98a', hair: '#3b2416', scarf: '#e8323c', extra: 'scarf', hat: null },
@@ -14,33 +15,17 @@ const G = {};
 function geos() {
   if (G.ok) return G;
   G.ok = true;
-  G.pelvis = new RoundedBoxGeometry(0.33, 0.19, 0.21, 3, 0.07);
-  G.belly = new THREE.CapsuleGeometry(0.14, 0.1, 6, 14);
-  G.chest = new THREE.CapsuleGeometry(0.165, 0.14, 6, 16);
-  G.neck = new THREE.CylinderGeometry(0.048, 0.055, 0.11, 10);
-  G.head = new THREE.SphereGeometry(0.13, 24, 18);
-  G.hair = new THREE.SphereGeometry(0.139, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
-  G.fringe = new THREE.ConeGeometry(0.035, 0.09, 6);
   G.ear = new THREE.SphereGeometry(0.03, 10, 8);
-  G.eye = new THREE.SphereGeometry(0.021, 12, 10);
-  G.pupil = new THREE.SphereGeometry(0.012, 10, 8);
+  G.eye = new THREE.SphereGeometry(0.026, 18, 14);
+  G.pupil = new THREE.SphereGeometry(0.009, 12, 8);
   G.brow = new RoundedBoxGeometry(0.05, 0.012, 0.014, 2, 0.005);
-  G.nose = new THREE.SphereGeometry(0.019, 10, 8);
-  G.mouth = new THREE.TorusGeometry(0.026, 0.006, 6, 12, Math.PI);
-  G.upper = new THREE.CapsuleGeometry(0.056, 0.17, 5, 12);
-  G.fore = new THREE.CapsuleGeometry(0.048, 0.15, 5, 12);
-  G.cuff = new THREE.CylinderGeometry(0.052, 0.052, 0.035, 12);
-  G.hand = new RoundedBoxGeometry(0.075, 0.095, 0.05, 2, 0.022);
-  G.thumb = new THREE.CapsuleGeometry(0.016, 0.035, 3, 6);
-  G.thigh = new THREE.CapsuleGeometry(0.078, 0.25, 5, 12);
-  G.shin = new THREE.CapsuleGeometry(0.063, 0.25, 5, 12);
   G.sock = new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12);
-  G.shoe = new RoundedBoxGeometry(0.115, 0.095, 0.25, 3, 0.04);
-  G.sole = new RoundedBoxGeometry(0.125, 0.035, 0.27, 2, 0.015);
-  G.lace = new THREE.BoxGeometry(0.08, 0.008, 0.016);
-  G.hood = new THREE.TorusGeometry(0.11, 0.048, 8, 16, Math.PI * 1.2);
-  G.pocket = new RoundedBoxGeometry(0.2, 0.08, 0.02, 2, 0.01);
-  G.zip = new THREE.BoxGeometry(0.012, 0.26, 0.012);
+  G.lace = new RoundedBoxGeometry(0.058, 0.008, 0.009, 1, 0.003);
+  G.smile = new THREE.TorusGeometry(0.03, 0.0042, 8, 18, Math.PI * 0.62).rotateZ(Math.PI * 1.19);
+  G.iris = new THREE.SphereGeometry(0.0165, 16, 12);
+  G.glint = new THREE.SphereGeometry(0.0038, 8, 6);
+  G.emblem = new THREE.TorusGeometry(0.048, 0.007, 8, 28, Math.PI * 1.6);
+  G.sHead = sculptHead(); G.sHair = sculptHair(); G.sHandL = sculptHand(-1); G.sHandR = sculptHand(1); G.sShoe = sculptShoe(); G.sSole = sculptSole();
   G.string = new THREE.CylinderGeometry(0.006, 0.006, 0.09, 4);
   G.scarfRing = new THREE.TorusGeometry(0.072, 0.034, 8, 18);
   G.scarfSeg = new RoundedBoxGeometry(0.11, 0.13, 0.022, 2, 0.01);
@@ -48,7 +33,7 @@ function geos() {
   G.packFlap = new RoundedBoxGeometry(0.31, 0.12, 0.18, 2, 0.04);
   G.strap = new THREE.BoxGeometry(0.035, 0.36, 0.02);
   G.capTop = new THREE.SphereGeometry(0.142, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
-  G.brim = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 16, 1, false, -Math.PI / 2, Math.PI);
+  G.brim = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20, 1, false, Math.PI / 2, Math.PI);
   G.visor = new THREE.SphereGeometry(0.15, 22, 12, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.32, Math.PI * 0.22);
   G.helmet = new THREE.SphereGeometry(0.148, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.6);
   G.mask = new THREE.CylinderGeometry(0.134, 0.134, 0.09, 20, 1, true, Math.PI * 0.5, Math.PI);
@@ -61,6 +46,100 @@ function geos() {
   G.nozzle = new THREE.CylinderGeometry(0.04, 0.055, 0.06, 12, 1, true);
   G.flame = new THREE.ConeGeometry(0.05, 0.32, 10, 1, true);
   return G;
+}
+
+
+// ---- sculpted body parts. Garments are single meshes skinned to the joints, so they bend instead of splitting.
+const SPREAD_ARM = 1.05, SPREAD_LEG = 0.2; // sculpting pose: limbs held away from the body
+function sculptHead() {
+  const c = new Clay();
+  c.ball([0, 0.125, 0.012], [0.112, 0.118, 0.122], 0.04).ball([0, 0.06, -0.03], [0.082, 0.07, 0.085], 0.07)
+    .ball([0, 0.008, -0.072], [0.036, 0.024, 0.03], 0.05)            // chin
+    .cone([0, 0.03, 0.02], [0, -0.07, 0.03], 0.05, 0.052, 0.03)       // neck
+    .cone([0, 0.115, -0.108], [0, 0.082, -0.13], 0.011, 0.017, 0.022); // nose
+  c.pair(0, (s, m) => {
+    c.ball(m([0.048, 0.068, -0.082]), [0.034, 0.028, 0.026], 0.035)   // cheek
+      .cone(m([0.022, 0.142, -0.112]), m([0.072, 0.142, -0.092]), 0.012, 0.01, 0.03)
+      .ball(m([0.044, 0.112, -0.122]), [0.031, 0.027, 0.02], 0.018, -1) // eye socket
+      .ball(m([0.112, 0.095, 0.012]), [0.014, 0.034, 0.024], 0.012)   // ear
+      .ball(m([0.124, 0.097, 0.004]), [0.008, 0.02, 0.012], 0.008, -1);
+  });
+  return c.mesh([-0.15, -0.08, -0.17], [0.15, 0.27, 0.16], 0.0075);
+}
+function sculptHair() {
+  const c = new Clay();
+  c.ball([0, 0.135, 0.022], [0.126, 0.13, 0.133], 0.02);
+  c._push((x, y, z) => Math.max(-z - 0.052 - Math.max(0, y - 0.15) * 1.1, 0) > 0 && y < 0.2 ? -0.02 : Math.hypot(Math.max(0, z + 0.06), Math.max(0, y - 0.19)) , 0.02, -1); // open the face
+  c.clip((x, y, z) => 0.03 + Math.max(0, -z) * 0.9 - y, 0.02);
+  // swept locks: fringe, crown and nape
+  const L = [[-0.075, 0.2, -0.07, -0.105, 0.152, -0.105], [-0.045, 0.225, -0.075, -0.07, 0.168, -0.13], [-0.01, 0.235, -0.075, -0.03, 0.172, -0.142], [0.03, 0.235, -0.07, 0.02, 0.168, -0.14], [0.065, 0.215, -0.065, 0.072, 0.16, -0.122], [0.09, 0.185, -0.05, 0.108, 0.135, -0.082],
+    [-0.05, 0.24, 0.0, -0.085, 0.27, 0.06], [0.0, 0.25, 0.0, -0.01, 0.29, 0.07], [0.05, 0.24, 0.0, 0.07, 0.272, 0.065], [-0.07, 0.19, 0.09, -0.1, 0.17, 0.155], [0.07, 0.19, 0.09, 0.1, 0.17, 0.155], [0, 0.2, 0.11, 0.0, 0.18, 0.175],
+    [-0.05, 0.09, 0.12, -0.06, 0.03, 0.135], [0.05, 0.09, 0.12, 0.06, 0.03, 0.135], [0, 0.09, 0.13, 0, 0.02, 0.14], [-0.11, 0.14, 0.02, -0.122, 0.07, 0.03], [0.11, 0.14, 0.02, 0.122, 0.07, 0.03]];
+  for (const l of L) c.cone(l.slice(0, 3), l.slice(3), 0.036, 0.007, 0.022);
+  return c.mesh([-0.17, 0.0, -0.18], [0.17, 0.33, 0.21], 0.0085);
+}
+function sculptHand(s) { // relaxed runner's fist, wrist at the origin, pointing down
+  const c = new Clay();
+  c.cone([0, 0.03, 0], [0, -0.02, 0], 0.026, 0.028, 0.02).ball([0, -0.05, 0], [0.026, 0.042, 0.038], 0.025);
+  for (let i = 0; i < 4; i++) {
+    const z = -0.028 + i * 0.0185, y = -0.082 + Math.abs(i - 1.3) * 0.005;
+    c.cone([s * 0.008, y + 0.012, z], [-s * 0.014, y, z], 0.0125, 0.0115, 0.006).cone([-s * 0.014, y, z], [-s * 0.03, y + 0.026, z], 0.0115, 0.0095, 0.006);
+  }
+  c.cone([-s * 0.012, -0.03, -0.034], [-s * 0.03, -0.062, -0.04], 0.013, 0.0105, 0.012);
+  return c.mesh([-0.06, -0.12, -0.07], [0.06, 0.06, 0.065], 0.0055);
+}
+function sculptShoe() { // ankle at the origin, toe toward -z
+  const c = new Clay();
+  c.ball([0, -0.03, 0.01], [0.05, 0.058, 0.064], 0.03).cone([0, -0.028, -0.02], [0, -0.052, -0.13], 0.05, 0.04, 0.05, 1, [1.05, 0.85, 1]).ball([0, -0.055, -0.145], [0.052, 0.034, 0.05], 0.03)
+    .cone([0, 0.03, 0.005], [0, 0.0, 0.0], 0.052, 0.054, 0.02).cone([0, 0.09, 0.008], [0, 0.03, 0.005], 0.04, 0.04, 0.008, -1)
+    .cone([0, 0.03, -0.045], [0, -0.002, -0.095], 0.022, 0.024, 0.02);            // tongue
+  c.clip((x, y) => -0.076 - y, 0.004);
+  return c.mesh([-0.08, -0.09, -0.22], [0.08, 0.06, 0.1], 0.0075);
+}
+function sculptSole() {
+  const c = new Clay();
+  c.cone([0, -0.085, 0.022], [0, -0.085, -0.142], 0.06, 0.063, 0.01, 1, [1, 1, 1]);
+  c.clip((x, y, z) => Math.abs(y + 0.0875 - Math.max(0, -z - 0.12) * 0.35) - 0.0165, 0.01);
+  c.relief((x, y, z) => (y < -0.097 ? -0.004 * (Math.sin(z * 210) > 0 ? 1 : 0) : 0));
+  return c.mesh([-0.08, -0.12, -0.23], [0.08, -0.04, 0.1], 0.0065);
+}
+function sculptHoodie(P) {
+  const c = new Clay();
+  c.ball([0, 1.31, 0.004], [0.178, 0.175, 0.125], 0.05).ball([0, 1.11, 0], [0.152, 0.17, 0.116], 0.1).cone([-0.15, 1.405, 0.008], [0.15, 1.405, 0.008], 0.066, 0.066, 0.07)
+    .ball([0, 0.965, 0], [0.166, 0.06, 0.124], 0.05);                              // gathered hem
+  c.pair(0, (s) => {
+    const n = s < 0 ? 'L' : 'R', a = P['sh' + n], b = P['el' + n], d = P['wr' + n];
+    c.cone(a, b, 0.072, 0.059, 0.05).cone(b, d, 0.06, 0.05, 0.03);
+    const e = d.map((v, i) => v + (b[i] - v) * 0.12);
+    c.cone(e, d, 0.046, 0.045, 0.004);                                            // cuff
+  });
+  // hood lying on the shoulders, with an opening round the neck
+  c.ball([0, 1.475, 0.085], [0.122, 0.058, 0.085], 0.035).cone([-0.085, 1.475, -0.03], [-0.03, 1.425, -0.105], 0.03, 0.022, 0.025).cone([0.085, 1.475, -0.03], [0.03, 1.425, -0.105], 0.03, 0.022, 0.025)
+    .ball([0, 1.54, 0.05], [0.082, 0.07, 0.075], 0.02, -1).cone([0, 1.4, 0], [0, 1.62, 0], 0.052, 0.064, 0.015, -1)
+    .box([0, 1.08, -0.118], [0.088, 0.055, 0.022], 0.02, 0.012);                  // pouch pocket
+  c.clip((x, y) => 0.915 - y, 0.012).cone([0, 0.86, 0], [0, 0.94, 0], 0.11, 0.09, 0.01, -1);
+  // cloth folds at waist and elbows
+  c.relief((x, y, z) => {
+    const waist = Math.exp(-(((y - 1.04) / 0.07) ** 2)) * 0.006 * Math.sin(y * 120 + Math.sin(x * 22 + z * 14) * 1.6);
+    const ax = Math.abs(x), el = Math.exp(-(((ax - Math.abs(P.elR[0])) / 0.05) ** 2)) * 0.005 * Math.sin(ax * 150 + z * 30);
+    return waist + (ax > 0.25 ? el : 0);
+  });
+  return c.mesh([-0.75, 0.88, -0.17], [0.75, 1.56, 0.21], 0.0115);
+}
+function sculptPants(P) {
+  const c = new Clay();
+  c.ball([0, 0.93, 0], [0.158, 0.085, 0.113], 0.04);
+  c.pair(0, (s) => {
+    const n = s < 0 ? 'L' : 'R', a = P['hip' + n], b = P['kn' + n], d = P['an' + n], e = [b[0] + (d[0] - b[0]) * 0.93, b[1] + (d[1] - b[1]) * 0.93, 0];
+    c.ball([a[0] * 0.8, a[1] - 0.005, 0.045], [0.08, 0.085, 0.075], 0.05).cone(a, b, 0.089, 0.066, 0.05).cone(b, e, 0.066, 0.05, 0.03)
+      .cone([b[0], b[1] - 0.09, 0.02], [b[0] + (e[0] - b[0]) * 0.5, b[1] - 0.2, 0.012], 0.05, 0.045, 0.04)
+      .box([a[0] + (b[0] - a[0]) * 0.45 + s * 0.078, a[1] - 0.19, 0.005], [0.016, 0.062, 0.045], 0.012, 0.012); // cargo pocket
+  });
+  c.relief((x, y, z) => {
+    const kn = Math.exp(-(((y - P.knR[1]) / 0.05) ** 2)) * 0.005 * Math.sin(y * 140 + z * 24), cu = Math.exp(-(((y - 0.17) / 0.05) ** 2)) * 0.006 * Math.sin(y * 170 + z * 18 + x * 10);
+    return kn + cu;
+  });
+  return c.mesh([-0.32, 0.08, -0.15], [0.32, 1.04, 0.16], 0.0115);
 }
 
 function mat(color, o = {}) { return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.75, metalness: 0 }, o)); }
@@ -92,7 +171,7 @@ export class Character {
       hoodie: mat('#fff', { roughness: 0.85 }), trim: mat('#fff', { roughness: 0.6 }), pants: mat('#fff', { roughness: 0.9 }),
       shoes: mat('#fff', { roughness: 0.5 }), sole: mat('#fff', { roughness: 0.6 }), skin: mat('#fff', { roughness: 0.55 }),
       hair: mat('#fff', { roughness: 0.7 }), scarf: mat('#fff', { roughness: 0.9, side: THREE.DoubleSide }),
-      eye: mat('#ffffff', { roughness: 0.25 }), pupil: mat('#141414', { roughness: 0.2 }), mouth: mat('#7a2a2a'),
+      eye: mat('#ffffff', { roughness: 0.25 }), pupil: mat('#141414', { roughness: 0.2 }), lips: mat('#6a2a26', { roughness: 0.5 }), iris: mat('#4a7a9a', { roughness: 0.2 }), glint: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
       visor: new THREE.MeshPhysicalMaterial({ color: '#22e1ff', metalness: 0.2, roughness: 0.05, transmission: 0, transparent: true, opacity: 0.75, emissive: '#0a6a80', emissiveIntensity: 0.6, clearcoat: 1 }),
       helmet: mat('#2a2d3a', { roughness: 0.3, metalness: 0.6 }), pack: mat('#d73a22', { roughness: 0.7 }), strap: mat('#222', { roughness: 0.8 }),
       metal: mat('#9aa3ad', { roughness: 0.3, metalness: 0.9 }), glow: mat('#000', { emissive: '#ff7a2f', emissiveIntensity: 2.2 }),
@@ -100,45 +179,38 @@ export class Character {
     };
     const j = this.j;
     const hips = this.joint('hips', this.body, 0, 0.94, 0);
-    this.add(hips, G.pelvis, M.pants, 0, 0, 0);
     const spine = this.joint('spine', hips, 0, 0.06, 0);
-    this.add(spine, G.belly, M.hoodie, 0, 0.1, 0, 0, 0, 0, 1.12, 1, 0.82);
-    this.add(spine, G.pocket, M.trim, 0, 0.06, -0.118, -0.12);
     const chest = this.joint('chest', spine, 0, 0.2, 0);
-    this.add(chest, G.chest, M.hoodie, 0, 0.1, 0, 0, 0, 0, 1.17, 1, 0.8);
-    this.add(chest, G.zip, M.trim, 0, 0.06, -0.133);
-    this.add(chest, G.string, M.trim, -0.04, 0.2, -0.13, 0.1); this.add(chest, G.string, M.trim, 0.04, 0.2, -0.13, 0.1);
-    this.hood = this.add(chest, G.hood, M.hoodie, 0, 0.27, 0.07, -1.2, 0, Math.PI * 0.9);
+    this.add(chest, G.string, M.trim, -0.035, 0.16, -0.137, 0.12); this.add(chest, G.string, M.trim, 0.035, 0.16, -0.137, 0.12);
+    this.emblem = this.add(chest, G.emblem, M.trim, 0, 0.12, 0.134, 0.06);
     const neck = this.joint('neck', chest, 0, 0.3, 0);
-    this.add(neck, G.neck, M.skin, 0, 0.04, 0);
     const head = this.joint('head', neck, 0, 0.1, 0);
     this.headGroup = new THREE.Group(); head.add(this.headGroup);
     const H = this.headGroup;
-    this.headMesh = this.add(H, G.head, M.skin, 0, 0.1, 0, 0, 0, 0, 0.94, 1.08, 1);
-    this.hairMesh = this.add(H, G.hair, M.hair, 0, 0.115, 0.012, -0.35);
-    this.fringe = [];
-    for (let i = 0; i < 5; i++) this.fringe.push(this.add(H, G.fringe, M.hair, -0.07 + i * 0.035, 0.19, -0.095, -2.0, 0, (i - 2) * 0.18));
-    this.add(H, G.ear, M.skin, -0.122, 0.09, 0.01, 0, 0, 0, 0.6, 1, 1); this.add(H, G.ear, M.skin, 0.122, 0.09, 0.01, 0, 0, 0, 0.6, 1, 1);
+    this.headMesh = this.add(H, G.sHead, M.skin);
+    this.hairMesh = this.add(H, G.sHair, M.hair);
     this.face = new THREE.Group(); H.add(this.face);
+    this.add(this.face, G.smile, M.lips, 0, 0.066, -0.119, 0.18);
     for (const s of [-1, 1]) {
-      this.add(this.face, G.eye, M.eye, s * 0.047, 0.11, -0.112, 0, 0, 0, 1, 1.15, 0.7);
-      this.add(this.face, G.pupil, M.pupil, s * 0.047, 0.108, -0.128);
-      this.add(this.face, G.brow, M.hair, s * 0.048, 0.152, -0.118, 0.2, 0, -s * 0.12);
+      this.add(this.face, G.eye, M.eye, s * 0.044, 0.112, -0.093, 0, -s * 0.22, 0, 1.05, 1.1, 0.55);
+      this.add(this.face, G.iris, M.iris, s * 0.0425, 0.111, -0.1055, 0, -s * 0.16, 0, 1, 1, 0.4);
+      this.add(this.face, G.pupil, M.pupil, s * 0.042, 0.111, -0.11, 0, 0, 0, 1, 1, 0.4);
+      this.add(this.face, G.glint, M.glint, s * 0.042 - 0.005, 0.118, -0.1135);
+      this.add(this.face, G.brow, M.hair, s * 0.046, 0.152, -0.114, 0.2, -s * 0.3, -s * 0.14);
     }
-    this.add(this.face, G.nose, M.skin, 0, 0.08, -0.13, 0, 0, 0, 1, 1, 1.2);
-    this.add(this.face, G.mouth, M.mouth, 0, 0.045, -0.118, 0, 0, Math.PI);
     // hats
     this.hats = {};
     const cap = new THREE.Group(); H.add(cap); this.hats.cap = cap;
-    this.add(cap, G.capTop, M.trim, 0, 0.12, 0.0, -0.15, 0, 0, 1.0, 0.95, 1.05);
-    this.add(cap, G.brim, M.trim, 0, 0.165, -0.15, 0.1, 0, 0, 1, 1, 1.4);
+    this.add(cap, G.capTop, M.trim, 0, 0.142, 0.012, 0.1, 0, 0, 0.92, 0.9, 1.0);
+    this.add(cap, G.brim, M.trim, 0, 0.155, -0.105, -0.12, 0, 0, 1.02, 1, 1.05);
     const visor = new THREE.Group(); H.add(visor); this.hats.visor = visor;
-    this.add(visor, G.helmet, M.helmet, 0, 0.1, 0.01, -0.2);
-    this.add(visor, G.visor, M.visor, 0, 0.1, 0.0, 0, Math.PI, 0);
+    this.add(visor, G.helmet, M.helmet, 0, 0.11, 0.012, -0.2, 0, 0, 1.06, 1.06, 1.08);
+    this.add(visor, G.visor, M.visor, 0, 0.11, 0.0, 0, Math.PI, 0, 1.07, 1.07, 1.1);
     const mask = new THREE.Group(); H.add(mask); this.hats.mask = mask;
     this.add(mask, G.mask, M.scarf, 0, 0.055, 0, 0, Math.PI, 0, 1, 1, 1.02);
     this.add(mask, G.band, M.scarf, 0, 0.16, 0.005, Math.PI / 2 + 0.25, 0, 0, 1, 1.05, 1);
     const robot = new THREE.Group(); H.add(robot); this.hats.robot = robot;
+    for (let i = 0; i < 3; i++) this.add(robot, G.scarfRing, M.metal, 0, -0.01 - i * 0.035, 0.012, Math.PI / 2, 0, 0, 0.62, 0.62, 0.5);
     this.add(robot, G.robohead, M.metal, 0, 0.11, 0);
     this.add(robot, G.roboVisor, M.glow, 0, 0.12, -0.126);
     this.add(robot, G.antenna, M.metal, 0.07, 0.29, 0.03); this.add(robot, G.ball, M.glow, 0.07, 0.37, 0.03);
@@ -148,27 +220,22 @@ export class Character {
     for (const s of [-1, 1]) {
       const n = s < 0 ? 'L' : 'R';
       const sh = this.joint('sh' + n, chest, s * 0.215, 0.2, 0.01);
-      this.add(sh, G.upper, M.hoodie, 0, -0.12, 0);
       const el = this.joint('el' + n, sh, 0, -0.27, 0);
-      this.add(el, G.fore, M.hoodie, 0, -0.1, 0);
-      this.add(el, G.cuff, M.trim, 0, -0.2, 0);
       const wr = this.joint('wr' + n, el, 0, -0.235, 0);
-      this.add(wr, G.hand, M.skin, 0, -0.045, 0);
-      this.add(wr, G.thumb, M.skin, -s * 0.03, -0.03, -0.03, 0.4, 0, s * 0.5);
+      this.add(wr, s < 0 ? G.sHandL : G.sHandR, M.skin);
     }
     // legs
     for (const s of [-1, 1]) {
       const n = s < 0 ? 'L' : 'R';
       const hp = this.joint('hip' + n, hips, s * 0.095, -0.05, 0);
-      this.add(hp, G.thigh, M.pants, 0, -0.2, 0);
       const kn = this.joint('kn' + n, hp, 0, -0.41, 0);
-      this.add(kn, G.shin, M.pants, 0, -0.19, 0);
-      this.add(kn, G.sock, M.trim, 0, -0.35, 0);
+      this.add(kn, G.sock, M.trim, 0, -0.36, 0, 0, 0, 0, 0.72, 1.4, 0.72);
       const an = this.joint('an' + n, kn, 0, -0.4, 0);
-      this.add(an, G.shoe, M.shoes, 0, -0.035, -0.055);
-      this.add(an, G.sole, M.sole, 0, -0.078, -0.055);
-      for (let k = 0; k < 3; k++) this.add(an, G.lace, M.trim, 0, 0.012 - k * 0.006, -0.1 - k * 0.035, -0.3);
+      this.add(an, G.sShoe, M.shoes);
+      this.add(an, G.sSole, M.sole);
+      for (let k = 0; k < 4; k++) this.add(an, G.lace, M.trim, 0, 0.02 - k * 0.013, -0.066 - k * 0.018, 0.62);
     }
+    this.wear();
     // scarf: ring + trailing chain
     this.scarfRoot = new THREE.Group(); neck.add(this.scarfRoot);
     this.add(this.scarfRoot, G.scarfRing, M.scarf, 0, 0.0, 0.0, Math.PI / 2, 0, 0, 1, 1, 0.9);
@@ -184,7 +251,7 @@ export class Character {
     this.pack = new THREE.Group(); chest.add(this.pack);
     this.add(this.pack, G.pack, M.pack, 0, 0.08, 0.2);
     this.add(this.pack, G.packFlap, M.strap, 0, 0.22, 0.2);
-    this.add(this.pack, G.strap, M.strap, -0.11, 0.1, -0.08, 0.12); this.add(this.pack, G.strap, M.strap, 0.11, 0.1, -0.08, 0.12);
+    this.add(this.pack, G.strap, M.strap, -0.095, 0.1, -0.122, 0.1); this.add(this.pack, G.strap, M.strap, 0.095, 0.1, -0.122, 0.1);
     this.add(this.pack, G.strap, M.strap, -0.11, 0.25, 0.06, Math.PI / 2 - 0.2, 0, 0, 1, 0.4, 1); this.add(this.pack, G.strap, M.strap, 0.11, 0.25, 0.06, Math.PI / 2 - 0.2, 0, 0, 1, 0.4, 1);
     // jetpack
     this.jetpack = new THREE.Group(); chest.add(this.jetpack);
@@ -198,6 +265,30 @@ export class Character {
     this.jetpack.visible = false;
     // antenna for robot (extra)
     this.root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  }
+
+  // Skin the hoodie and trousers to the joints.
+  wear() {
+    const j = this.j;
+    for (const s of [-1, 1]) { const n = s < 0 ? 'L' : 'R'; j['sh' + n].rotation.z = s * SPREAD_ARM; j['hip' + n].rotation.z = s * SPREAD_LEG; }
+    this.root.updateMatrixWorld(true);
+    const P = {}, v = new THREE.Vector3();
+    for (const n in j) P[n] = v.setFromMatrixPosition(j[n].matrixWorld).toArray();
+    const bone = (n, a, b, r) => ({ n, a, b, r });
+    const sets = {
+      hoodie: [bone('spine', [0, 0.95, 0], [0, 1.14, 0], 0.15), bone('chest', [0, 1.24, 0], [0, 1.46, 0], 0.17), ...['L', 'R'].flatMap((n) => [bone('sh' + n, P['sh' + n], P['el' + n], 0.07), bone('el' + n, P['el' + n], P['wr' + n], 0.06)])],
+      pants: [bone('hips', [-0.05, 0.96, 0], [0.05, 0.96, 0], 0.11), ...['L', 'R'].flatMap((n) => [bone('hip' + n, [P['hip' + n][0], P['hip' + n][1] - 0.06, 0], P['kn' + n], 0.08), bone('kn' + n, P['kn' + n], P['an' + n], 0.065)])],
+    };
+    if (!G.sHoodie) { G.sHoodie = skinWeights(sculptHoodie(P), sets.hoodie); G.sPants = skinWeights(sculptPants(P), sets.pants); }
+    for (const [name, geo] of [['hoodie', G.sHoodie], ['pants', G.sPants]]) {
+      const joints = sets[name].map((b) => j[b.n]);
+      const mesh = new THREE.SkinnedMesh(geo, this.m[name]);
+      mesh.castShadow = true;
+      this.body.add(mesh); this.parts.push(mesh);
+      mesh.updateMatrixWorld(true);
+      mesh.bind(new THREE.Skeleton(joints, joints.map((o) => o.matrixWorld.clone().invert())), mesh.matrixWorld);
+    }
+    for (const s of [-1, 1]) { const n = s < 0 ? 'L' : 'R'; j['sh' + n].rotation.z = 0; j['hip' + n].rotation.z = 0; }
   }
 
   setSkin(id) {
@@ -214,12 +305,11 @@ export class Character {
     const robot = s.hat === 'robot';
     this.headMesh.visible = !robot; this.face.visible = !robot;
     this.hairMesh.visible = !robot && s.hat !== 'visor' && s.hat !== 'cap';
-    for (const f of this.fringe) f.visible = !robot && s.hat !== 'visor';
     const scarf = s.extra === 'scarf' || s.extra === 'longscarf';
     this.scarfRoot.visible = scarf;
     this.scarfSegs.forEach((g, i) => { g.visible = s.extra === 'longscarf' ? true : i < 5; });
     this.pack.visible = s.extra === 'backpack';
-    this.hood.visible = !s.metal;
+    this.emblem.visible = s.extra === 'antenna';
   }
 
   // st: { mode, speed, vx, vy, grounded, dt, slide, airT, deathType, deathT, stumble }

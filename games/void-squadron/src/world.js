@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { normalMapFrom, worldTint } from '../../shared/surface.js';
 import { nebulaSky, groundTexture, windowTexture, stationTexture, rockTexture } from './textures.js';
 import { asteroidGeos, rockMat, glowMat, stdMat, optimizeModel } from './models.js';
 import { rand, pick, fbm3, clamp } from './util.js';
@@ -97,9 +98,13 @@ export class World {
   _mats() {
     const gt = groundTexture();
     gt.repeat.set(6, 3);
-    this.groundMat = new THREE.MeshStandardMaterial({ map: gt, roughness: 0.95, metalness: 0.0, vertexColors: true });
+    const STRATA = `float w = sfFbm(wp.xz * 0.045) * 5.0; float y = wp.y + w; float cl = smoothstep(-8.0, -3.0, wp.y);
+      float b = sfNoise(vec2(y * 0.55, 3.0)) * 0.6 + sfNoise(vec2(y * 1.9, 9.0)) * 0.4;
+      vec3 band = mix(vec3(0.62, 0.42, 0.36), vec3(1.25, 1.02, 0.82), b); band = mix(band, vec3(1.45, 1.3, 1.1), smoothstep(0.8, 0.86, sfNoise(vec2(y * 0.8, 21.0))));
+      diffuseColor.rgb *= mix(vec3(0.82 + 0.4 * sfFbm(wp.xz * 0.12)), band, cl);`;
+    this.groundMat = worldTint(new THREE.MeshStandardMaterial({ map: gt, normalMap: normalMapFrom(gt, 3), normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.95, metalness: 0.0, vertexColors: true }), STRATA);
     const rt = rockTexture(8, [170, 100, 70]); rt.repeat.set(2, 2);
-    this.canyonRockMat = new THREE.MeshStandardMaterial({ map: rt, roughness: 0.9, metalness: 0.02 });
+    this.canyonRockMat = worldTint(new THREE.MeshStandardMaterial({ map: rt, normalMap: normalMapFrom(rt, 3), normalScale: new THREE.Vector2(1.5, 1.5), roughness: 0.9, metalness: 0.02 }), STRATA);
     const w = windowTexture();
     w.map.repeat.set(2, 3); w.emissive.repeat.set(2, 3);
     this.buildingMat = new THREE.MeshStandardMaterial({ map: w.map, emissiveMap: w.emissive, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.7, metalness: 0.2, color: 0x8a8890 });
@@ -194,7 +199,7 @@ export class World {
     if (!this.canyonChunks) {
       this.canyonChunks = [];
       for (let i = 0; i < 5; i++) {
-        const geo = new THREE.PlaneGeometry(260, 120, 52, 24);
+        const geo = new THREE.PlaneGeometry(260, 120, 104, 40);
         geo.rotateX(-Math.PI / 2);
         geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3));
         const m = new THREE.Mesh(geo, this.groundMat);
@@ -216,7 +221,10 @@ export class World {
       const ax = Math.abs(x - wobble * 0.4);
       const wallStart = 21 + fbm3(za * 0.02, x > 0 ? 1 : 2, 0, 3, 9) * 4;
       const wt = clamp((ax - wallStart) / 14, 0, 1);
-      const cliff = wt * wt * (3 - 2 * wt) * (34 + fbm3(za * 0.03, x * 0.05, 1, 4, 12) * 24);
+      let cliff = wt * wt * (3 - 2 * wt) * (34 + fbm3(za * 0.03, x * 0.05, 1, 4, 12) * 24);
+      // stepped benches and vertical gullies, like eroded sandstone
+      const step = 6.5, q = cliff / step, fr = q - Math.floor(q); cliff = (Math.floor(q) + fr * fr * fr * (fr * (fr * 6 - 15) + 10)) * step * 0.7 + cliff * 0.3;
+      cliff += wt * (Math.abs(fbm3(za * 0.09, 5.5, x > 0 ? 4 : 7, 3, 17)) * -9);
       const bumps = fbm3(x * 0.08, za * 0.08, 2, 3, 3) * (0.6 + wt * 6);
       const strata = wt > 0.2 ? Math.sin((cliff) * 0.9) * 0.6 : 0;
       const y = -10 + cliff + bumps + strata;

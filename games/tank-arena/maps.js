@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
+import { normalMapFrom, worldTint } from '../shared/surface.js';
 
 export const T = 2; // tile size in world units
 
@@ -98,7 +99,7 @@ const rb = (w, h, d, r = 0.06, s = 2) => new RoundedBoxGeometry(w, h, d, s, r);
 
 function boulderGeo(seed, snowy) {
   const r = TX.rng(seed);
-  let g = new THREE.IcosahedronGeometry(1, 2);
+  let g = new THREE.IcosahedronGeometry(1, 7);
   g.deleteAttribute('normal'); g.deleteAttribute('uv');
   g = mergeVertices(g);
   const p = g.attributes.position, v = new THREE.Vector3();
@@ -106,6 +107,7 @@ function boulderGeo(seed, snowy) {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     let n = 0; for (const [a, b, c, f] of offs) n += Math.sin(v.x * f + a) * Math.sin(v.y * f + b) * Math.sin(v.z * f + c) / f;
+    n += 0.16 * Math.abs(Math.sin(v.x * 5.1 + offs[0][0]) * Math.sin(v.y * 6.3 + offs[1][0]) * Math.sin(v.z * 5.7)) - 0.05 * Math.abs(Math.sin(v.y * 13 + v.x * 3));
     v.multiplyScalar(1 + n * 0.5); v.y *= 0.8; if (v.y < -0.3) v.y = -0.3 + (v.y + 0.3) * 0.2;
     p.setXYZ(i, v.x, v.y, v.z);
   }
@@ -121,6 +123,26 @@ function boulderGeo(seed, snowy) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.translate(0, 0.3, 0);
   return g;
+}
+
+// Fort masonry: staggered courses of slightly uneven dressed stone with a battlement on top.
+function masonryGeo() {
+  const r = TX.rng(314), parts = [];
+  const stone = (w, h, d, x, y, z) => {
+    const g = rb(w - 0.03, h - 0.03, d - 0.03, 0.05, 2);
+    g.translate(x + (r() - 0.5) * 0.03, y, z + (r() - 0.5) * 0.03);
+    const n = g.attributes.position.count, k = 0.78 + r() * 0.3, col = new Float32Array(n * 3), uv = g.attributes.uv, ou = r(), ov = r(), p = g.attributes.position;
+    for (let i = 0; i < n; i++) { const ao = 0.72 + 0.28 * Math.min(1, p.getY(i) / 0.7); col.set([k * ao, k * ao * (0.96 + r() * 0.01), k * ao * 0.94], i * 3); uv.setXY(i, uv.getX(i) * 0.45 + ou, uv.getY(i) * 0.3 + ov); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    parts.push(g.index ? g.toNonIndexed() : g);
+  };
+  const H = 0.5;
+  for (let c = 0; c < 4; c++) {
+    const y = H * (c + 0.5), s = c % 2 ? 0.35 : 0.65;
+    for (const [z, d] of [[-0.5, 1], [0.5, 1]]) { const q = z < 0 ? s : 1 - s; stone(2 * q, H, d, -1 + q, y, z); stone(2 * (1 - q), H, d, 1 - (1 - q), y, z); }
+  }
+  stone(0.92, 0.42, 0.92, -0.52, 2.18, -0.52); stone(0.92, 0.42, 0.92, 0.52, 2.18, 0.52);
+  return mergeGeometries(parts, false);
 }
 
 function barrelCluster() {
@@ -209,11 +231,11 @@ function mat4(x, y, z, ry = 0, s = 1, sy = s, rx = 0, rz = 0) { return new THREE
 function themeParts(theme) {
   return once(geoCache, theme, () => {
     const P = {};
-    const std = (o) => new THREE.MeshStandardMaterial(o);
+    const std = (o) => { if (o.map && !o.emissiveMap && !o.normalMap) o.normalMap = normalMapFrom(o.map, 2.2); return new THREE.MeshStandardMaterial(o); };
     if (theme === 'desert') {
-      const blockMat = std({ map: TX.sandstone(), roughness: 0.9 });
-      P.wall = [{ geo: rb(2, 2.0, 2, 0.08), mat: blockMat, y: 1.0 }, { geo: rb(2.1, 0.22, 2.1, 0.06), mat: std({ map: TX.sandstone(), color: 0xc9b08a, roughness: 0.85 }), y: 2.08 }];
-      P.rock = [{ geo: boulderGeo(11, false), mat: std({ vertexColors: true, color: 0xa88560, roughness: 0.95, flatShading: true }), y: 0, s: 1.15 }];
+      const blockMat = std({ map: TX.stone(), color: 0xe0b983, roughness: 0.92, vertexColors: true });
+      P.wall = [{ geo: masonryGeo(), mat: blockMat, y: 0 }];
+      P.rock = [{ geo: boulderGeo(11, false), mat: std({ vertexColors: true, color: 0xa88560, roughness: 0.95, map: TX.stone(), normalMap: normalMapFrom(TX.stone(), 3) }), y: 0, s: 1.15 }];
       P.crate = [{ geo: rb(1.7, 1.7, 1.7, 0.05), mat: std({ map: TX.wood(), roughness: 0.8 }), y: 0.85 }];
       P.crateTop = { geo: rb(0.9, 0.9, 0.9, 0.04), mat: P.crate[0].mat };
       P.dwall = [{ geo: rb(2, 1.5, 2, 0.05), mat: std({ map: TX.adobe(), roughness: 0.95 }), y: 0.75 }, { geo: rb(2.04, 0.12, 2.04, 0.04), mat: std({ color: 0x9c7a52, roughness: 0.9 }), y: 1.55 }];
@@ -221,7 +243,7 @@ function themeParts(theme) {
       P.wallColor = 0xc9a46a; P.crateColor = 0xa5743f; P.dwallColor = 0xb98a5a;
     } else if (theme === 'snow') {
       P.wall = [{ geo: rb(2, 1.75, 2, 0.06), mat: std({ map: TX.concrete(), roughness: 0.85 }), y: 0.875 }, { geo: rb(2.05, 0.24, 2.05, 0.11, 3), mat: std({ color: 0xf4f8ff, roughness: 0.7 }), y: 1.8 }];
-      P.rock = [{ geo: boulderGeo(23, true), mat: std({ vertexColors: true, color: 0x9aa2ab, roughness: 0.9, flatShading: true }), y: 0, s: 1.15 }];
+      P.rock = [{ geo: boulderGeo(23, true), mat: std({ vertexColors: true, color: 0x9aa2ab, roughness: 0.9, map: TX.stone(), normalMap: normalMapFrom(TX.stone(), 3) }), y: 0, s: 1.15 }];
       P.crate = [{ geo: rb(1.7, 1.7, 1.7, 0.05), mat: std({ map: TX.milCrate(), roughness: 0.7, metalness: 0.2 }), y: 0.85 }];
       P.crateTop = { geo: rb(0.9, 0.9, 0.9, 0.04), mat: P.crate[0].mat };
       P.dwall = [{ geo: sandbagGeo(), mat: std({ map: TX.canvasBag(), roughness: 0.95, color: 0xe8e4da }), y: 0 }];
@@ -301,6 +323,10 @@ export function buildArena(scene, index, renderer) {
   // ground
   const ft = theme.floorTex().clone(); ft.needsUpdate = true; ft.repeat.set(30, 30);
   const fm = new THREE.MeshStandardMaterial({ map: ft, ...theme.floorMat });
+  fm.normalMap = normalMapFrom(ft, def.theme === 'snow' ? 3.5 : 2.6);
+  if (def.theme !== 'neon') worldTint(fm, def.theme === 'desert'
+    ? `float n = sfFbm(wp.xz * 0.11), t = sfFbm(wp.xz * 0.5 + 40.0); diffuseColor.rgb *= mix(vec3(0.74, 0.68, 0.6), vec3(1.12, 1.08, 1.02), n); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.28, 0.17), smoothstep(0.6, 0.78, t) * 0.4);`
+    : `float n = sfFbm(wp.xz * 0.12); diffuseColor.rgb *= mix(vec3(0.76, 0.84, 0.95), vec3(1.05), n);`);
   if (def.theme === 'neon') { const e = TX.floorNeonEmissive().clone(); e.needsUpdate = true; e.repeat.set(30, 30); fm.emissiveMap = e; fm.emissive = new THREE.Color(0xffffff); fm.emissiveIntensity = 1.2; }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), fm);
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
@@ -364,7 +390,7 @@ function decorate(group, theme, aw, ah, rnd) {
     const Ms = pts.map(([x, z]) => mat4(x, 0, z, rnd() * 6.28, 0.8 + rnd() * 0.5));
     instanced(group, [{ geo: palm.trunk, mat: trunkMat }, { geo: palm.fronds, mat: leafMat }], Ms, { receive: false });
     const rock = once(geoCache, 'drock', () => boulderGeo(77, false));
-    const rockMat = once(matCache, 'drockm', () => std({ vertexColors: true, color: 0xa88560, roughness: 0.95, flatShading: true }));
+    const rockMat = once(matCache, 'drockm', () => std({ vertexColors: true, color: 0xa88560, roughness: 0.95, map: TX.stone(), normalMap: normalMapFrom(TX.stone(), 3) }));
     instanced(group, [{ geo: rock, mat: rockMat }], ring(26, 0.5, 18).map(([x, z]) => mat4(x, 0, z, rnd() * 6, 0.6 + rnd() * 1.6)));
     const dune = once(geoCache, 'dune', () => new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2));
     const duneMat = once(matCache, 'dunem', () => { const t = TX.floorSand().clone(); t.needsUpdate = true; t.repeat.set(3, 3); return std({ map: t, roughness: 1 }); });
@@ -377,7 +403,7 @@ function decorate(group, theme, aw, ah, rnd) {
     const Ms = ring(70, 1.0, 22, true).map(([x, z]) => mat4(x, 0, z, rnd() * 6.28, 0.7 + rnd() * 0.7));
     instanced(group, [{ geo: pine.trunk, mat: tm }, { geo: pine.green, mat: gm }, { geo: pine.snow, mat: sm }], Ms, { receive: false });
     const rock = once(geoCache, 'srock', () => boulderGeo(41, true));
-    const rockMat = once(matCache, 'srockm', () => std({ vertexColors: true, color: 0x8a929b, roughness: 0.9, flatShading: true }));
+    const rockMat = once(matCache, 'srockm', () => std({ vertexColors: true, color: 0x8a929b, roughness: 0.9, map: TX.stone(), normalMap: normalMapFrom(TX.stone(), 3) }));
     instanced(group, [{ geo: rock, mat: rockMat }], ring(20, 0.5, 14).map(([x, z]) => mat4(x, 0, z, rnd() * 6, 0.6 + rnd() * 1.3)));
     // fuel tanks
     const tank = once(geoCache, 'ftank', () => { const g = new THREE.CapsuleGeometry(1.2, 3.5, 6, 18); g.rotateZ(Math.PI / 2); g.translate(0, 1.4, 0); return g; });
