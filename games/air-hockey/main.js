@@ -66,7 +66,7 @@ scene.environmentIntensity = 0.3;
 const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 40);
 
 // lights
-scene.add(new THREE.HemisphereLight('#6b5bd6', '#0a0a14', 0.55));
+scene.add(new THREE.HemisphereLight('#7a6be0', '#161228', 1.0));
 // lights sit off to the sides so their mirror highlights fall outside the glossy playfield
 const key = new THREE.SpotLight('#fff3e6', 20, 8, 0.75, 0.7, 1.6);
 key.position.set(1.75, 1.85, 0.35);
@@ -83,7 +83,7 @@ const glow0 = new THREE.PointLight(COLORS.p0, 0.9, 3, 2); glow0.position.set(0, 
 const glow1 = new THREE.PointLight(COLORS.p1, 0.9, 3, 2); glow1.position.set(0, 0.16, -1.75); scene.add(glow1);
 const goalFlash = new THREE.PointLight('#ffffff', 0, 2.5, 2); goalFlash.position.set(0, 0.3, 0); scene.add(goalFlash);
 const roomLights = [['#ff2e88', -3, 1.5, -4], ['#22d3ff', 3, 1.5, -4], ['#7a3cff', -3.5, 1.5, 2.5], ['#ff8a00', 3.5, 1.5, 2.5]];
-for (const [c, x, y, z] of roomLights) { const l = new THREE.PointLight(c, 6, 6, 1.8); l.position.set(x, y, z); scene.add(l); }
+for (const [c, x, y, z] of roomLights) { const l = new THREE.PointLight(c, 15, 8, 1.7); l.position.set(x, y, z); scene.add(l); }
 
 // models
 const table = buildTable();
@@ -91,6 +91,8 @@ scene.add(table.group);
 // the glossy field gets its own, dimmer reflection of the room so it stays deep and dark from above
 table.playfield.material.envMap = scene.environment;
 table.playfield.material.envMapIntensity = 0.12;
+// room and puck lights tint the field but must not leave hot spots that hide the puck
+table.playfield.material.specularIntensity = 0.12; table.playfield.material.clearcoat = 0.06;
 scene.add(buildRoom(table.floorY));
 const board = buildScoreboard();
 board.group.position.set(0, 1.17, 0);
@@ -99,7 +101,7 @@ const mallets = [makeMallet(COLORS.p0, '#0784b8'), makeMallet(COLORS.p1, '#c0105
 mallets.forEach((m) => scene.add(m));
 const puck = makePuck();
 scene.add(puck);
-const puckLight = new THREE.PointLight(COLORS.puck, 0.35, 0.7, 2);
+const puckLight = new THREE.PointLight(COLORS.puck, 0.08, 0.5, 2);
 puckLight.position.y = 0.05; puck.add(puckLight);
 const trail = new Trail(scene, COLORS.puck);
 const sparks = new Sparks(scene);
@@ -108,7 +110,7 @@ const rings = new Rings(scene);
 // post-processing
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.42, 0.4, 0.9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.35, 1.0);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -877,7 +879,7 @@ function render(now, dt) {
   }
   // emissive pulses
   puckFlash = Math.max(0, puckFlash - dt * 3);
-  puck.userData.rim.emissiveIntensity = 2.0 + puckFlash * 3;
+  puck.userData.rim.emissiveIntensity = 1.35 + puckFlash * 2.5;
   puckLight.intensity = 0.35 + puckFlash * 1.2;
   for (const m of mallets) {
     m.userData.flash = Math.max(0, (m.userData.flash || 0) - dt * 4);

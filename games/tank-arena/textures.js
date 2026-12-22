@@ -112,14 +112,15 @@ export const floorSand = () => cached('sand', () => {
   g.fillStyle = '#d2ad74'; g.fillRect(0, 0, w, h);
   spots(g, w, h, 40, '170,125,70', 40, 140, 0.08, 0.2);
   spots(g, w, h, 30, '245,215,160', 30, 110, 0.08, 0.2);
-  g.lineWidth = 2;
-  for (let i = 0; i < 46; i++) { // wind ripples
-    const y0 = R() * h, amp = 3 + R() * 5, ph = R() * 6.28;
-    g.strokeStyle = `rgba(130,90,45,${0.05 + R() * 0.08})`;
-    g.beginPath();
-    for (let x = 0; x <= w; x += 8) { const y = y0 + Math.sin(x / w * Math.PI * 4 + ph) * amp; x ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.stroke();
+  // soft wind ripples: a warped wave field that tiles
+  const im = g.getImageData(0, 0, w, h), K = Math.PI * 2 / w;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const warp = Math.sin(x * K * 2 + Math.sin(y * K * 3) * 1.4) * 2.2 + Math.sin(x * K * 5 + y * K * 2) * 0.9 + Math.sin(y * K * 4 - x * K) * 1.1;
+    const fade = 0.5 + 0.5 * Math.sin(x * K * 3 + 1.7 + Math.sin(y * K * 2) * 2) * Math.sin(y * K * 2 + 0.6);
+    const v = Math.pow(0.5 + 0.5 * Math.sin(y * K * 21 + warp * 1.5), 1.6) * 20 * fade - 7, i = (y * w + x) * 4;
+    im.data[i] += v; im.data[i + 1] += v * 0.9; im.data[i + 2] += v * 0.7;
   }
+  g.putImageData(im, 0, 0);
   for (let i = 0; i < 170; i++) { // pebbles
     const s = R() * 2.5 + 0.5;
     g.fillStyle = R() < 0.5 ? `rgba(110,80,50,${0.3 + R() * 0.4})` : `rgba(255,240,210,${0.3 + R() * 0.4})`;

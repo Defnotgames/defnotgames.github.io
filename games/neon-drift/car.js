@@ -170,7 +170,10 @@ function buildBody() {
     const cx = -0.47, k = u; // disc from rim (0) to centre (1) with a gentle dome
     p.x = p.x + (cx - p.x) * k; p.z *= 1 - k; p.y += 0.055 * Math.sqrt(1 - (1 - k) * (1 - k)) + 0.004;
   });
-  g.roof = mergeGeometries([roof.index && roof, ...pillars, strip(0, TAU, 0.93, 1.01, 0.016, 96, 3)]);
+  flipFaces(roof);
+  const rn = roof.attributes.normal; // the innermost ring collapses to a point: give it a clean normal
+  for (let i = 20 * 65; i < rn.count; i++) rn.setXYZ(i, 0, 1, 0);
+  g.roof = mergeGeometries([roof, ...pillars, strip(0, TAU, 0.93, 1.01, 0.016, 96, 3)]);
 
   // ---- trim that follows the surface
   const dark = [], carbon = [], head = [], tail = [], neon = [], chrome = [], livery = [], decals = [];

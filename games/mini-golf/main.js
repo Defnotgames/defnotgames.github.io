@@ -880,6 +880,7 @@ function frame(ts) {
   });
   ocean.material.uniforms.time.value = G.t;
   shores.foamTex.offset.x = G.t * 0.015;
+  M.wind.value = G.t;
   for (let i = 0; i < clouds.length; i++) { const c = clouds[i]; c.position.x += dt * 0.6; if (c.position.x > 420) c.position.x = -140; }
   updateCamera(dt);
   renderer.render(scene, camera);

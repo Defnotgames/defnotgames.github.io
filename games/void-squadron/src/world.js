@@ -321,7 +321,7 @@ export class World {
     m.scale.set(s, s * rand(0.8, 1.1), s * rand(0.85, 1.15));
     m.position.set(x, y, z);
     m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
-    m.castShadow = s < 6; m.receiveShadow = true;
+    m.castShadow = s < 6; m.receiveShadow = s < 6;
     const small = s < 2.5;
     this._add(m, {
       kind: 'asteroid', spin: new THREE.Vector3(rand(-0.8, 0.8), rand(-0.8, 0.8), rand(-0.5, 0.5)),
@@ -336,7 +336,6 @@ export class World {
     const m = new THREE.Mesh(pick(asteroidGeos()), rockMat());
     m.scale.setScalar(s);
     m.position.set(Math.cos(a) * rand(90, 160), Math.sin(a) * rand(60, 110), z);
-    m.receiveShadow = true;
     this._add(m, { kind: 'giant', spin: new THREE.Vector3(rand(-0.1, 0.1), rand(-0.1, 0.1), 0), drift: new THREE.Vector3(), scrollK: 0.5 });
   }
 

@@ -238,7 +238,7 @@ function themeParts(theme) {
       P.rock = [{ geo: boulderGeo(11, false), mat: std({ vertexColors: true, color: 0xa88560, roughness: 0.95, map: TX.stone(), normalMap: normalMapFrom(TX.stone(), 3) }), y: 0, s: 1.15 }];
       P.crate = [{ geo: rb(1.7, 1.7, 1.7, 0.05), mat: std({ map: TX.wood(), roughness: 0.8 }), y: 0.85 }];
       P.crateTop = { geo: rb(0.9, 0.9, 0.9, 0.04), mat: P.crate[0].mat };
-      P.dwall = [{ geo: rb(2, 1.5, 2, 0.05), mat: std({ map: TX.adobe(), roughness: 0.95 }), y: 0.75 }, { geo: rb(2.04, 0.12, 2.04, 0.04), mat: std({ color: 0x9c7a52, roughness: 0.9 }), y: 1.55 }];
+      P.dwall = [{ geo: rb(2, 1.5, 2, 0.05), mat: std({ map: TX.adobe(), roughness: 0.95 }), y: 0.75 }, { geo: rb(2.04, 0.12, 2.04, 0.04), mat: std({ map: TX.adobe(), color: 0xd8c2a0, roughness: 0.9 }), y: 1.55 }];
       P.barrel = [{ geo: barrelCluster(), mat: std({ map: TX.barrelTex('fuel'), roughness: 0.5, metalness: 0.4 }), y: 0 }];
       P.wallColor = 0xc9a46a; P.crateColor = 0xa5743f; P.dwallColor = 0xb98a5a;
     } else if (theme === 'snow') {

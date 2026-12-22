@@ -67,14 +67,14 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 80);
 camera.position.set(0, 1.4, 4);
 
 // Lights
-scene.add(new THREE.HemisphereLight(0x9f8dff, 0x2a1435, 0.95));
-const key = new THREE.DirectionalLight(0xfff0dd, 1.25);
+scene.add(new THREE.HemisphereLight(0x9f8dff, 0x2a1435, 0.7));
+const key = new THREE.DirectionalLight(0xfff0dd, 1.0);
 key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
 Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 0.5, far: 14 });
 key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
 scene.add(key, key.target);
-const deckSpot = new THREE.SpotLight(0xfff4e6, 6, 9, 0.62, 0.6, 1);
+const deckSpot = new THREE.SpotLight(0xfff4e6, 3.4, 9, 0.62, 0.6, 1);
 deckSpot.position.set(0.2, 3.2, -16.6);
 deckSpot.target.position.set(0, 0, -18.8);
 deckSpot.castShadow = true;
@@ -102,7 +102,7 @@ marker.rotation.x = -Math.PI / 2; marker.position.y = 0.003; scene.add(marker);
 // Post-processing
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.4, 1.25);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.24, 0.35, 1.35);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 

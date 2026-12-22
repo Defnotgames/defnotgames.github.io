@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as TX from './textures.js';
+import { normalMapFrom, worldTint } from '../shared/surface.js';
 import { moverPose, BALL_R, CUP_R } from './physics.js';
 
 const PI = Math.PI;
@@ -55,7 +56,15 @@ export function makeMaterials(envMap) {
   const wood = TX.woodTextures(), darkWood = TX.woodTextures([120, 78, 46]);
   const M = {};
   M.turf = new MeshStd({ map: turf.map, normalMap: turf.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.92 });
-  M.grass = new MeshStd({ map: grass.map, normalMap: grass.normal, roughness: 1 });
+  M.grass = worldTint(new MeshStd({ map: grass.map, normalMap: grass.normal, roughness: 1 }), 'float n = sfFbm(wp.xz * 0.5); diffuseColor.rgb *= mix(vec3(0.66, 0.78, 0.6), vec3(1.12, 1.08, 0.86), n);');
+  M.blade = new MeshStd({ color: 0xffffff, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  M.wind = { value: 0 };
+  M.blade.onBeforeCompile = (sh) => {
+    sh.uniforms.uWind = M.wind;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec2 wo = instanceMatrix[3].xz; float wk = position.y * position.y * 34.0;
+      transformed.x += (sin(uWind * 1.7 + wo.x * 1.1 + wo.y * 0.7) * 0.05 + sin(uWind * 4.3 + wo.x * 5.0) * 0.015) * wk; transformed.z += cos(uWind * 1.3 + wo.y * 1.4) * 0.03 * wk;`);
+  };
   M.sand = new MeshStd({ color: 0xf2d39a, map: sand.map, normalMap: sand.normal, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   M.rail = new MeshStd({ map: wood.map, normalMap: wood.normal, roughness: 0.62, color: 0xffffff });
   M.darkWood = new MeshStd({ map: darkWood.map, normalMap: darkWood.normal, roughness: 0.75 });
@@ -63,7 +72,8 @@ export function makeMaterials(envMap) {
   M.skirt = new MeshStd({ map: TX.skirtTexture(), roughness: 1 });
   M.islandSide = new MeshStd({ vertexColors: true, map: TX.rockTexture(), roughness: 0.95 });
   M.rock = new MeshStd({ color: 0x9a9184, roughness: 0.9, flatShading: true, map: TX.rockTexture() });
-  M.bush = new MeshStd({ color: 0x4f9a3a, roughness: 0.85, flatShading: true });
+  M.rock.normalMap = normalMapFrom(M.rock.map, 3);
+  M.bush = new MeshStd({ color: 0x7fb85a, roughness: 0.9, map: grass.map, normalMap: grass.normal });
   M.leaf = new MeshStd({ map: TX.leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, color: 0xd8ffc0 });
   M.trunk = new MeshStd({ map: darkWood.map, color: 0xcaa27a, roughness: 0.9 });
   M.coconut = new MeshStd({ color: 0x5a3a1c, roughness: 0.6 });
@@ -780,6 +790,51 @@ function makeBridge(h, M) {
 }
 
 // ------------------------------------------------------------ hole assembly
+// Real blades on the rough around the fairway (never on the playing surface).
+let tuftGeo = null;
+function tuft() {
+  if (tuftGeo) return tuftGeo;
+  const r = rnd(5), pos = [], col = [], nor = [];
+  for (let b = 0; b < 7; b++) {
+    const a = r() * PI * 2, d = r() * 0.05, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.07 + r() * 0.075, w = 0.007 + r() * 0.005, t = r() * PI, lx = Math.cos(a) * 0.035, lz = Math.sin(a) * 0.035;
+    const wx = Math.cos(t) * w, wz = Math.sin(t) * w, m = 0.55;
+    const A = [x - wx, 0, z - wz], B = [x + wx, 0, z + wz], C = [x + wx * 0.7 + lx * 0.35, h * m, z + wz * 0.7 + lz * 0.35], D = [x - wx * 0.7 + lx * 0.35, h * m, z - wz * 0.7 + lz * 0.35], E = [x + lx, h, z + lz];
+    const lo = [0.05, 0.13, 0.025], mi = [0.16, 0.36, 0.06], hi = [0.42, 0.6, 0.16];
+    for (const [v, c] of [[A, lo], [B, lo], [C, mi], [A, lo], [C, mi], [D, mi], [D, mi], [C, mi], [E, hi]]) { pos.push(...v); col.push(...c); nor.push(0, 1, 0); }
+  }
+  tuftGeo = new THREE.BufferGeometry();
+  tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tuftGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); tuftGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return tuftGeo;
+}
+function buildGrass(h, M) {
+  const touch = matchMedia('(pointer: coarse)').matches, r = rnd(h.number * 31 + 7), at = [];
+  const busy = (x, z) => {
+    for (const [ox, oz] of [[0, 0], [0.17, 0], [-0.17, 0], [0, 0.17], [0, -0.17]]) for (const s of h.surfaces) if (inPoly(s.poly, x + ox, z + oz)) return true;
+    return false;
+  };
+  for (const iv of h.islandViews) {
+    const g = iv.top, p = g.attributes.position, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.count;
+    const V = (k) => { const i = ix ? ix[k] : k; return [p.getX(i), p.getY(i), p.getZ(i)]; };
+    for (let k = 0; k < n; k += 3) {
+      const a = V(k), b = V(k + 1), c = V(k + 2), area = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) / 2;
+      let m = area * (touch ? 9 : 30); m = Math.floor(m) + (r() < m % 1 ? 1 : 0);
+      while (m-- > 0) {
+        let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+        const x = a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * v, z = a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * v;
+        if (!busy(x, z)) at.push([x, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v, z]);
+      }
+    }
+  }
+  if (!at.length) return null;
+  const im = new THREE.InstancedMesh(tuft(), M.blade, at.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+  at.forEach(([x, y, z], i) => {
+    const k = 0.7 + r() * 0.8; q.setFromAxisAngle(up, r() * PI * 2); m.compose(new THREE.Vector3(x, y - 0.004, z), q, new THREE.Vector3(k, k * (0.8 + r() * 0.5), k)); im.setMatrixAt(i, m);
+    im.setColorAt(i, c.setRGB(0.85 + r() * 0.4, 0.85 + r() * 0.3, 0.7 + r() * 0.4));
+  });
+  im.receiveShadow = true; im.computeBoundingSphere();
+  return im;
+}
+
 export function buildHoleView(h, M) {
   const group = new THREE.Group();
   group.position.set(h.offset[0], 0, h.offset[1]);
@@ -794,6 +849,8 @@ export function buildHoleView(h, M) {
     group.add(top, side);
     h.islandViews.push(iv);
   });
+
+  const lawn = buildGrass(h, M); if (lawn) group.add(lawn);
 
   const T = buildTurf(h);
   if (T.turf) { const m = new THREE.Mesh(T.turf, M.turf); m.receiveShadow = true; group.add(m); }
@@ -944,20 +1001,29 @@ export function makeOcean() {
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
       void main(){
         vec2 p = vWorld.xz;
-        vec2 g = wv(p, normalize(vec2(1.0,0.3)), 0.35, 1.3, 0.12) + wv(p, normalize(vec2(-0.4,1.0)), 0.6, 1.9, 0.07)
-               + wv(p, normalize(vec2(0.7,-0.8)), 1.3, 2.7, 0.03) + wv(p, normalize(vec2(-1.0,-0.2)), 2.4, 3.6, 0.012);
-        float n = noise(p*0.9 + time*0.3) - 0.5; g += vec2(n, -n) * 0.03;
-        vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
-        vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
-        float dist = length(cameraPosition.xz - vWorld.xz);
-        vec3 col = mix(shallow, deep, 0.55 + n*0.25);
-        col = mix(col, skyCol, clamp(fres*0.9 + 0.08, 0.0, 1.0));
-        vec3 H = normalize(normalize(sunDir) + V);
-        float spec = pow(max(dot(N, H), 0.0), 260.0) * 2.2;
-        col += vec3(1.0,0.95,0.82) * spec;
-        float sp = step(0.985, noise(p*6.0 + vec2(time*0.7, -time*0.5))) * 0.35 * (1.0 - smoothstep(10.0, 40.0, dist));
-        col += sp;
+        float dist = length(cameraPosition - vWorld);
+        float lod = 1.0 - smoothstep(18.0, 110.0, dist);
+        vec2 g = wv(p, normalize(vec2(1.0,0.3)), 0.35, 1.3, 0.13) + wv(p, normalize(vec2(-0.4,1.0)), 0.6, 1.9, 0.08) + wv(p, normalize(vec2(0.7,-0.8)), 1.3, 2.7, 0.03);
+        // travelling ripples from the slope of three noise layers
+        vec2 q = p + g * 0.6; float e = 0.08;
+        for (int i = 0; i < 3; i++) {
+          float k = i == 0 ? 1.1 : (i == 1 ? 2.7 : 6.1), a = i == 0 ? 0.085 : (i == 1 ? 0.045 : 0.024);
+          vec2 u = q * k + vec2(time * 0.55, -time * 0.38) * (i == 1 ? -1.0 : 1.0); float c0 = noise(u);
+          g += vec2(noise(u + vec2(e, 0.0)) - c0, noise(u + vec2(0.0, e)) - c0) / e * a * lod;
+        }
+        vec3 N = normalize(vec3(-g.x, 1.0, -g.y)), V = normalize(cameraPosition - vWorld);
+        float ndv = max(dot(N, V), 0.0), fres = 0.03 + 0.97 * pow(1.0 - ndv, 5.0);
+        float swell = noise(p * 0.07 + time * 0.03) * 0.6 + noise(p * 0.19 - time * 0.05) * 0.4;
+        vec3 col = mix(shallow, deep, clamp(0.35 + swell * 0.75, 0.0, 1.0));
+        // caustic web in the lit water, then light passing through the crests
+        vec2 cp = p * 1.5 + g * 2.0; float ca = 1.0 - abs(noise(cp + time * 0.35) * 2.0 - 1.0); ca *= 1.0 - abs(noise(cp * 1.4 - time * 0.3 + 9.0) * 2.0 - 1.0);
+        col += vec3(0.35, 0.75, 0.7) * pow(ca, 5.0) * 0.5 * lod;
+        col += shallow * max(0.0, dot(g, normalize(sunDir.xz))) * 0.45;
+        vec3 R = reflect(-V, N); vec3 sky = mix(vec3(0.93, 0.95, 0.96), vec3(0.32, 0.62, 0.9), smoothstep(0.0, 0.55, max(R.y, 0.0)));
+        col = mix(col, sky, clamp(fres, 0.0, 1.0));
+        float sd = max(dot(R, normalize(sunDir)), 0.0);
+        col += vec3(1.0, 0.94, 0.8) * (pow(sd, 420.0) * 5.0 + pow(sd, 40.0) * 0.16);
+        float crest = smoothstep(0.78, 0.92, noise(q * 0.55 + time * 0.12)) * smoothstep(0.45, 0.8, noise(q * 5.0 - time * 0.4)); col = mix(col, vec3(1.0), crest * 0.4 * lod);
         float f = smoothstep(fogNear, fogFar, length(cameraPosition - vWorld));
         col = mix(col, fogColor, f);
         gl_FragColor = vec4(col, 1.0);
@@ -1007,14 +1073,14 @@ export function makeShores(course, scene) {
 }
 
 export function makeClouds(scene) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xdfe9f5, emissiveIntensity: 0.45, flatShading: true });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xdfe9f5, emissiveIntensity: 0.4 });
   const r = rnd(99);
   const clouds = [];
   for (let i = 0; i < 16; i++) {
     const parts = [];
     const n = 5 + (r() * 4 | 0);
     for (let k = 0; k < n; k++) {
-      const s = new THREE.IcosahedronGeometry(2.4 + r() * 2.2, 1);
+      const s = new THREE.IcosahedronGeometry(2.4 + r() * 2.2, 5);
       s.scale(1.3, 0.75, 1);
       s.translate((k - n / 2) * 2.6 + r() * 1.5, r() * 1.4, r() * 2.5);
       parts.push(s);

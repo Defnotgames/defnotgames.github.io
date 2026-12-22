@@ -339,7 +339,7 @@ export function buildBalls() {
   for (let id = 0; id < 16; id++) {
     const mat = new THREE.MeshPhysicalMaterial({
       map: ballTexture(id), roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04,
-      envMapIntensity: 1.0, specularIntensity: 0.8,
+      envMapIntensity: 0.62, specularIntensity: 0.7,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true; mesh.receiveShadow = true;
@@ -611,7 +611,7 @@ export function buildRoom(mats, cueFactory) {
   neonMat.color.setScalar(1.6);
   const neon = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.5), neonMat);
   neon.position.set(-RW / 2 + 0.03, 1.85, -0.6); neon.rotation.y = Math.PI / 2; g.add(neon);
-  const neonLight = new THREE.PointLight(0xff4d90, 1.6, 4, 1.6); neonLight.position.set(-RW / 2 + 0.4, 1.85, -0.6); g.add(neonLight);
+  const neonLight = new THREE.PointLight(0xff4d90, 4, 5, 1.6); neonLight.position.set(-RW / 2 + 0.4, 1.85, -0.6); g.add(neonLight);
 
   // ---- dartboard on the right wall
   const [dc, dx] = canvas(512, 512);
@@ -666,7 +666,7 @@ export function buildRoom(mats, cueFactory) {
 
   // warm practical lights
   for (const [x, z] of [[-0.6, -RD / 2 + 1.1], [1.8, -RD / 2 + 1.1]]) {
-    const l = new THREE.PointLight(0xffa860, 2.2, 5, 1.5); l.position.set(x, 2.2, z); g.add(l);
+    const l = new THREE.PointLight(0xffa860, 6.5, 7, 1.5); l.position.set(x, 2.2, z); g.add(l);
     const shade = new THREE.Mesh(lathe([[0.02, 0.18], [0.12, 0.02], [0.13, 0]], 20), new THREE.MeshStandardMaterial({ color: 0x8a5a20, metalness: 0.7, roughness: 0.3, side: THREE.DoubleSide }));
     shade.position.set(x, 2.25, z); g.add(shade);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), glow); bulb.position.set(x, 2.27, z); g.add(bulb);

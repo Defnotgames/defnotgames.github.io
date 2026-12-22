@@ -81,7 +81,7 @@ chalk2.position.set(HL + 0.095, BED_Y + M.RAIL_TOP + 0.0105, 0.36); chalk2.rotat
 scene.add(chalk2);
 
 // lights: the billiard lamp is the star
-scene.add(new THREE.HemisphereLight(0xffe2c4, 0x1a0d06, 0.18));
+scene.add(new THREE.HemisphereLight(0xffe2c4, 0x3a2012, 0.55));
 const mainSpot = new THREE.SpotLight(0xfff1dc, 5.2, 0, 0.92, 0.55, 1.6);
 mainSpot.position.set(0, lamp.height + 0.04, 0);
 mainSpot.target.position.set(0, BED_Y, 0);
@@ -144,7 +144,7 @@ let composer = null, bloom = null;
 if (!isTouch) {
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.18, 0.4, 1.0);
+  bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), 0.1, 0.35, 1.2);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }
