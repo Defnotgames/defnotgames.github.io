@@ -168,7 +168,8 @@ function buildBody() {
   const roof = gridGeometry(20, 64, (u, w, p) => {
     cabinPoint(-w * TAU, 1, p, 0.014);
     const cx = -0.47, k = u; // disc from rim (0) to centre (1) with a gentle dome
-    p.x = p.x + (cx - p.x) * k; p.z *= 1 - k; p.y += 0.055 * Math.sqrt(1 - (1 - k) * (1 - k)) + 0.004;
+    p.x = p.x + (cx - p.x) * k; p.z *= 1 - k; p.y += (1.33 - p.y) * k;
+    p.y += 0.055 * Math.sqrt(1 - (1 - k) * (1 - k)) + 0.004;
   });
   flipFaces(roof);
   const rn = roof.attributes.normal; // the innermost ring collapses to a point: give it a clean normal
